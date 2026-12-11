@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-arabic: 'Amiri Quran', 'Amiri', serif;
+    --font-urdu: 'Noto Nastaliq Urdu', 'Amiri', serif;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-arabic {
+    font-family: var(--font-arabic);
+    direction: rtl;
+    unicode-bidi: isolate;
+    line-height: 2.25;
+  }
+
+  .font-urdu {
+    font-family: var(--font-urdu);
+    direction: rtl;
+    unicode-bidi: isolate;
+    line-height: 2.15;
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom subtle scrollbars for Surah list */
+.scholar-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scholar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scholar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.25);
+  border-radius: 3px;
+}
+
+.dark .scholar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(167, 243, 208, 0.18);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

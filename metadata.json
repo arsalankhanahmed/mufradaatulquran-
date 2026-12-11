@@ -1,0 +1,8 @@
+{
+  "name": "Mufradaat Al Quran",
+  "description": "Learn the Quran word by word across all 114 surahs with English and Urdu translations, audio recitation, interactive quizzes, and spaced review.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
