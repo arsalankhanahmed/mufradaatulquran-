@@ -9,6 +9,7 @@ interface TopBarProps {
 
 const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'dictionary', label: 'Dictionary' },
+  { id: 'afaal-asma', label: 'Afaal & Asma' },
   { id: 'common', label: 'Common Words' },
   { id: 'quiz', label: 'Quiz' },
   { id: 'review', label: 'Spaced Review' },

@@ -13,12 +13,33 @@ const VERSE_AUDIO_CDN = 'https://verses.quran.com/';
 
 const CHAPTERS_CACHE_KEY = 'mufradaat_chapters_v1';
 const verseCache = new Map<string, PaginatedVerses>();
+const taqiUsmaniCache = new Map<number, Map<number, string>>();
 
 export const URDU_TRANSLATORS: { id: UrduTranslatorId; name: string; labelUrdu: string }[] = [
+  { id: 'taqi_usmani', name: 'Mufti Taqi Usmani (Aasan Tarjuma)', labelUrdu: 'مفتی محمد تقی عثمانی' },
   { id: 234, name: 'Fatah Muhammad Jalandhari', labelUrdu: 'فتح محمد جالندھری' },
   { id: 54, name: 'Maulana Muhammad Junagarhi', labelUrdu: 'مولانا محمد جوناگڑھی' },
   { id: 97, name: "Tafheem e Qur'an — Maududi", labelUrdu: 'تفہیم القرآن — مودودی' },
 ];
+
+async function fetchTaqiUsmaniSurah(surahId: number): Promise<Map<number, string>> {
+  const cached = taqiUsmaniCache.get(surahId);
+  if (cached) return cached;
+
+  const res = await fetch(
+    `https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/urd-muhammadtaqiusm/${surahId}.json`,
+  );
+  if (!res.ok) {
+    throw new Error(`Could not load Mufti Taqi Usmani translation for Surah ${surahId}`);
+  }
+  const data = (await res.json()) as { chapter?: { verse: number; text: string }[] };
+  const map = new Map<number, string>();
+  for (const item of data.chapter || []) {
+    map.set(Number(item.verse), String(item.text || '').trim());
+  }
+  taqiUsmaniCache.set(surahId, map);
+  return map;
+}
 
 export function getWordAudioUrl(audioPath: string | null): string | null {
   if (!audioPath) return null;
@@ -107,7 +128,7 @@ export async function fetchSurahVerses(
   surahId: number,
   page = 1,
   perPage = 25,
-  urduTranslatorId: UrduTranslatorId = 234,
+  urduTranslatorId: UrduTranslatorId = 'taqi_usmani',
 ): Promise<PaginatedVerses> {
   const cacheKey = `${surahId}:${page}:${perPage}:${urduTranslatorId}`;
   const cached = verseCache.get(cacheKey);
@@ -115,10 +136,17 @@ export async function fetchSurahVerses(
     return cached;
   }
 
+  const isTaqiUsmani = urduTranslatorId === 'taqi_usmani';
   const enUrl = `${API_BASE}/verses/by_chapter/${surahId}?words=true&language=en&translations=20&audio=7&word_fields=verse_id,location,text_uthmani&per_page=${perPage}&page=${page}`;
-  const urUrl = `${API_BASE}/verses/by_chapter/${surahId}?words=true&language=ur&translations=${urduTranslatorId}&word_fields=verse_id,location,text_uthmani&per_page=${perPage}&page=${page}`;
+  const urUrl = isTaqiUsmani
+    ? `${API_BASE}/verses/by_chapter/${surahId}?words=true&language=ur&word_fields=verse_id,location,text_uthmani&per_page=${perPage}&page=${page}`
+    : `${API_BASE}/verses/by_chapter/${surahId}?words=true&language=ur&translations=${urduTranslatorId}&word_fields=verse_id,location,text_uthmani&per_page=${perPage}&page=${page}`;
 
-  const [enRes, urRes] = await Promise.all([fetch(enUrl), fetch(urUrl)]);
+  const [enRes, urRes, taqiMap] = await Promise.all([
+    fetch(enUrl),
+    fetch(urUrl),
+    isTaqiUsmani ? fetchTaqiUsmaniSurah(surahId) : Promise.resolve(null),
+  ]);
   if (!enRes.ok || !urRes.ok) {
     throw new Error(`Could not load Surah ${surahId} verses`);
   }
@@ -157,10 +185,11 @@ export async function fetchSurahVerses(
     });
 
     const enFull = ev.translations?.find((t) => t.resource_id === 20)?.text || ev.translations?.[0]?.text || '';
-    const urFull =
-      uv?.translations?.find((t) => t.resource_id === urduTranslatorId)?.text ||
-      uv?.translations?.[0]?.text ||
-      '';
+    const urFull = isTaqiUsmani
+      ? taqiMap?.get(ev.verse_number) || ''
+      : uv?.translations?.find((t) => t.resource_id === urduTranslatorId)?.text ||
+        uv?.translations?.[0]?.text ||
+        '';
 
     const audioSegments: AudioSegment[] = (ev.audio?.segments || [])
       .filter((seg) => Array.isArray(seg) && seg.length >= 3)

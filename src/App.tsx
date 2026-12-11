@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AfaalAsmaView } from './components/AfaalAsmaView';
 import { CommonWordsView } from './components/CommonWordsView';
 import { DictionaryView } from './components/DictionaryView';
 import { QuizView } from './components/QuizView';
@@ -38,6 +39,7 @@ interface ParsedRoute {
 
 function parseHashRoute(hash: string): ParsedRoute {
   const clean = hash.replace(/^#\/?/, '');
+  if (clean.startsWith('afaal-asma')) return { view: 'afaal-asma', surahId: 1, ayah: 1 };
   if (clean.startsWith('common')) return { view: 'common', surahId: 1, ayah: 1 };
   if (clean.startsWith('quiz')) return { view: 'quiz', surahId: 1, ayah: 1 };
   if (clean.startsWith('review')) return { view: 'review', surahId: 1, ayah: 1 };
@@ -90,12 +92,14 @@ export default function App() {
 
   const [urduTranslatorId, setUrduTranslatorId] = useState<UrduTranslatorId>(() => {
     try {
-      const saved = Number(localStorage.getItem('mufradaat_ur_translator'));
+      const raw = localStorage.getItem('mufradaat_ur_translator_v2');
+      if (raw === 'taqi_usmani') return 'taqi_usmani';
+      const saved = Number(raw);
       if (saved === 234 || saved === 54 || saved === 97) return saved;
     } catch {
       // ignore
     }
-    return 234;
+    return 'taqi_usmani';
   });
 
   const [showTransliteration, setShowTransliteration] = useState<boolean>(true);
@@ -132,7 +136,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('mufradaat_ur_translator', String(urduTranslatorId));
+      localStorage.setItem('mufradaat_ur_translator_v2', String(urduTranslatorId));
     } catch {
       // ignore
     }
@@ -403,6 +407,18 @@ export default function App() {
               masteredLocations={studyStats.masteredLocations}
               onToggleMastered={handleToggleMastered}
               onRetryLoad={() => setReloadNonce((n) => n + 1)}
+            />
+          </div>
+        )}
+
+        {activeView === 'afaal-asma' && (
+          <div className="w-full">
+            <AfaalAsmaView
+              currentSurah={currentSurah}
+              versesData={versesData}
+              languageMode={languageMode}
+              onChangeLanguageMode={setLanguageMode}
+              onJumpToLocation={selectSurah}
             />
           </div>
         )}

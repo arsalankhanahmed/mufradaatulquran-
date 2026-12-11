@@ -1,8 +1,8 @@
-export type AppView = 'dictionary' | 'common' | 'quiz' | 'review';
+export type AppView = 'dictionary' | 'afaal-asma' | 'common' | 'quiz' | 'review';
 
 export type LanguageDisplayMode = 'both' | 'urdu' | 'english';
 
-export type UrduTranslatorId = 234 | 54 | 97;
+export type UrduTranslatorId = 234 | 54 | 97 | 'taqi_usmani';
 
 export interface Surah {
   id: number;
@@ -60,7 +60,12 @@ export interface CommonWordEntry {
   frequency: number;
   english: string;
   urdu: string;
-  category: 'Attributes of Allah' | 'Pronouns & Particles' | 'Faith & Worship' | 'Creation & Cosmos' | 'Guidance & Deeds';
+  category:
+    | 'Attributes of Allah'
+    | 'Pronouns & Particles'
+    | 'Faith & Worship'
+    | 'Creation & Cosmos'
+    | 'Guidance & Deeds';
   sampleLocation: string; // "surah:ayah:word"
   audioPath: string; // "wbw/SSS_AAA_WWW.mp3"
 }
@@ -88,4 +93,60 @@ export interface StudyStats {
   lastStudyDate: string; // YYYY-MM-DD
   masteredLocations: string[];
   bookmarkedVerses: string[];
+}
+
+export interface BilingualText {
+  urdu: string;
+  english: string;
+}
+
+export interface SurahInsights {
+  surahId: number;
+  shanENuzul: BilingualText;
+  tashreehMafhoom: BilingualText;
+  khulasahConclusion: BilingualText;
+  keyThemes: BilingualText[];
+}
+
+export interface NahviBreakdownItem {
+  phraseArabic: string;
+  roleUrdu: string;
+  roleEnglish: string;
+  irabDetailUrdu: string;
+  irabDetailEnglish: string;
+}
+
+export interface SarfiWordItem {
+  wordArabic: string;
+  root: string;
+  bab: string;
+  wazn: string;
+  wordTypeUrdu: string;
+  wordTypeEnglish: string;
+  seeghaUrdu: string;
+  seeghaEnglish: string;
+  derivationNoteUrdu: string;
+  derivationNoteEnglish: string;
+}
+
+export interface AyahTahqeeq {
+  verseKey: string;
+  nahviTarkeeb: {
+    sentenceTypeUrdu: string;
+    sentenceTypeEnglish: string;
+    summaryUrdu: string;
+    summaryEnglish: string;
+    breakdown: NahviBreakdownItem[];
+  };
+  sarfiTahqeeq: {
+    words: SarfiWordItem[];
+  };
+  tashreehMafhoom: {
+    mafhoomUrdu: string;
+    mafhoomEnglish: string;
+    tashreehUrdu: string;
+    tashreehEnglish: string;
+    lessonUrdu: string;
+    lessonEnglish: string;
+  };
 }

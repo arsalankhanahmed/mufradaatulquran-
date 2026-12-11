@@ -6,6 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FileText,
+  GitBranch,
+  Layers,
   ListFilter,
   Moon,
   Pause,
@@ -17,16 +20,21 @@ import {
   X,
 } from 'lucide-react';
 import { URDU_TRANSLATORS } from '../services/quranApi';
+import { fetchAyahTahqeeq, fetchSurahInsights } from '../services/scholarService';
 import type {
   AudioSegment,
+  AyahTahqeeq,
   LanguageDisplayMode,
   PaginatedVerses,
   QuranVerse,
   QuranWord,
   ReviewCard,
   Surah,
+  SurahInsights,
   UrduTranslatorId,
 } from '../types/quran';
+import { AyahTahqeeqPanel } from './AyahTahqeeqPanel';
+import { SurahInsightsPanel } from './SurahInsightsPanel';
 
 interface DictionaryViewProps {
   surahs: Surah[];
@@ -69,7 +77,7 @@ interface DictionaryViewProps {
 }
 
 export const DictionaryView: React.FC<DictionaryViewProps> = ({
-  surahs,
+  surahs: _surahs,
   currentSurah,
   surahId,
   targetAyah,
@@ -109,9 +117,142 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
   const [ayahJump, setAyahJump] = useState<string>('');
   const ayahRefs = useRef<Record<number, HTMLElement | null>>({});
 
+  // Surah-level Shan-e-Nuzul, Tashreeh, and Khulasah (optional collapsible provision)
+  const [insightsOpen, setInsightsOpen] = useState<boolean>(false);
+  const [surahInsights, setSurahInsights] = useState<SurahInsights | null>(null);
+  const [loadingInsights, setLoadingInsights] = useState<boolean>(false);
+  const [insightsError, setInsightsError] = useState<string | null>(null);
+
+  // Nahvi Tarkeeb, Sarfi Tahqeeq & Tashreeh provision toggles
+  const [showNahvi, setShowNahvi] = useState<boolean>(false);
+  const [showSarfi, setShowSarfi] = useState<boolean>(false);
+  const [showTashreeh, setShowTashreeh] = useState<boolean>(false);
+  const [expandedAyahKeys, setExpandedAyahKeys] = useState<string[]>([]);
+  const [tahqeeqMap, setTahqeeqMap] = useState<Record<string, AyahTahqeeq>>({});
+  const [loadingTahqeeq, setLoadingTahqeeq] = useState<Record<string, boolean>>({});
+  const [tahqeeqErrors, setTahqeeqErrors] = useState<Record<string, string>>({});
+
   const reviewCardIds = useMemo(() => new Set(reviewCards.map((c) => c.id)), [reviewCards]);
   const masteredSet = useMemo(() => new Set(masteredLocations), [masteredLocations]);
   const bookmarkSet = useMemo(() => new Set(bookmarkedVerses), [bookmarkedVerses]);
+
+  // Reset Surah Insights when changing Surah, and fetch if panel is open
+  useEffect(() => {
+    setSurahInsights(null);
+    setInsightsError(null);
+    setExpandedAyahKeys([]);
+    if (!insightsOpen || !currentSurah) return;
+
+    let cancelled = false;
+    setLoadingInsights(true);
+    fetchSurahInsights(currentSurah)
+      .then((data) => {
+        if (!cancelled) {
+          setSurahInsights(data);
+          setLoadingInsights(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setInsightsError(err instanceof Error ? err.message : 'Failed to load Surah guide');
+          setLoadingInsights(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [surahId, currentSurah, insightsOpen]);
+
+  const handleToggleInsights = () => {
+    const nextOpen = !insightsOpen;
+    setInsightsOpen(nextOpen);
+    if (nextOpen && currentSurah && !surahInsights && !loadingInsights) {
+      setLoadingInsights(true);
+      setInsightsError(null);
+      fetchSurahInsights(currentSurah)
+        .then((data) => {
+          setSurahInsights(data);
+          setLoadingInsights(false);
+        })
+        .catch((err: unknown) => {
+          setInsightsError(err instanceof Error ? err.message : 'Failed to load Surah guide');
+          setLoadingInsights(false);
+        });
+    }
+  };
+
+  const handleRetryInsights = () => {
+    if (!currentSurah) return;
+    setLoadingInsights(true);
+    setInsightsError(null);
+    fetchSurahInsights(currentSurah)
+      .then((data) => {
+        setSurahInsights(data);
+        setLoadingInsights(false);
+      })
+      .catch((err: unknown) => {
+        setInsightsError(err instanceof Error ? err.message : 'Failed to load Surah guide');
+        setLoadingInsights(false);
+      });
+  };
+
+  const loadVerseTahqeeq = (verse: QuranVerse) => {
+    if (tahqeeqMap[verse.verseKey] || loadingTahqeeq[verse.verseKey]) return;
+    setLoadingTahqeeq((prev) => ({ ...prev, [verse.verseKey]: true }));
+    setTahqeeqErrors((prev) => {
+      const copy = { ...prev };
+      delete copy[verse.verseKey];
+      return copy;
+    });
+
+    fetchAyahTahqeeq(verse)
+      .then((data) => {
+        setTahqeeqMap((prev) => ({ ...prev, [verse.verseKey]: data }));
+        setLoadingTahqeeq((prev) => ({ ...prev, [verse.verseKey]: false }));
+      })
+      .catch((err: unknown) => {
+        setTahqeeqErrors((prev) => ({
+          ...prev,
+          [verse.verseKey]: err instanceof Error ? err.message : 'Failed to load Tahqeeq',
+        }));
+        setLoadingTahqeeq((prev) => ({ ...prev, [verse.verseKey]: false }));
+      });
+  };
+
+  const handleToggleAyahTahqeeq = (verse: QuranVerse) => {
+    const isOpen = expandedAyahKeys.includes(verse.verseKey);
+    if (isOpen) {
+      setExpandedAyahKeys((prev) => prev.filter((k) => k !== verse.verseKey));
+      return;
+    }
+    if (!showNahvi && !showSarfi && !showTashreeh) {
+      setShowNahvi(true);
+      setShowSarfi(true);
+      setShowTashreeh(true);
+    }
+    setExpandedAyahKeys((prev) => [...prev, verse.verseKey]);
+    loadVerseTahqeeq(verse);
+  };
+
+  const handleToggleToolbarProvision = (which: 'nahvi' | 'sarfi' | 'tashreeh') => {
+    const currentlyOn =
+      which === 'nahvi' ? showNahvi : which === 'sarfi' ? showSarfi : showTashreeh;
+    const nextOn = !currentlyOn;
+
+    if (which === 'nahvi') setShowNahvi(nextOn);
+    if (which === 'sarfi') setShowSarfi(nextOn);
+    if (which === 'tashreeh') setShowTashreeh(nextOn);
+
+    if (nextOn && versesData && versesData.verses.length > 0 && expandedAyahKeys.length === 0) {
+      const targetVerse =
+        versesData.verses.find((v) => v.verseNumber === targetAyah) || versesData.verses[0];
+      if (targetVerse) {
+        setExpandedAyahKeys([targetVerse.verseKey]);
+        loadVerseTahqeeq(targetVerse);
+      }
+    }
+  };
 
   useEffect(() => {
     if (!loading && versesData && targetAyah > 1) {
@@ -240,7 +381,12 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               <select
                 aria-label="Urdu translator"
                 value={urduTranslatorId}
-                onChange={(e) => onChangeUrduTranslator(Number(e.target.value) as UrduTranslatorId)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onChangeUrduTranslator(
+                    val === 'taqi_usmani' ? 'taqi_usmani' : (Number(val) as UrduTranslatorId),
+                  );
+                }}
                 className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 focus:border-emerald-700 focus:outline-none dark:border-emerald-900/70 dark:bg-[#152D23] dark:text-stone-200"
               >
                 {URDU_TRANSLATORS.map((t) => (
@@ -317,14 +463,63 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               <Printer className="h-3.5 w-3.5" />
             </button>
 
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex items-center justify-center rounded-lg border border-stone-200 bg-white p-1.5 text-stone-700 hover:bg-stone-50 dark:border-emerald-900/70 dark:bg-[#152D23] dark:text-stone-200"
-            >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            {/* Nahvi Tarkeeb, Sarfi Tahqeeq, Tashreeh & Day/Night Mode Group */}
+            <div className="flex items-center gap-1.5 border-l border-stone-200 pl-2 dark:border-emerald-900/70">
+              <button
+                type="button"
+                onClick={() => handleToggleToolbarProvision('nahvi')}
+                aria-pressed={showNahvi}
+                title="Toggle Nahvi Tarkeeb (Syntax analysis below Ayah)"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  showNahvi
+                    ? 'border-emerald-800 bg-emerald-900 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-emerald-950'
+                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-emerald-900/70 dark:bg-[#152D23] dark:text-stone-200'
+                }`}
+              >
+                <GitBranch className="h-3.5 w-3.5" />
+                <span>Nahvi Tarkeeb</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleToggleToolbarProvision('sarfi')}
+                aria-pressed={showSarfi}
+                title="Toggle Sarfi Tahqeeq (Morphology analysis below Ayah)"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  showSarfi
+                    ? 'border-emerald-800 bg-emerald-900 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-emerald-950'
+                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-emerald-900/70 dark:bg-[#152D23] dark:text-stone-200'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Sarfi Tahqeeq</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleToggleToolbarProvision('tashreeh')}
+                aria-pressed={showTashreeh}
+                title="Toggle Ayah Tashreeh, Mafhoom & Khulasah"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  showTashreeh
+                    ? 'border-emerald-800 bg-emerald-900 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-emerald-950'
+                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-emerald-900/70 dark:bg-[#152D23] dark:text-stone-200'
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Tashreeh</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                title={isDark ? 'Day Mode' : 'Night Mode'}
+                className="inline-flex items-center justify-center rounded-lg border border-stone-200 bg-white p-1.5 text-stone-700 hover:bg-stone-50 dark:border-emerald-900/70 dark:bg-[#152D23] dark:text-stone-200"
+              >
+                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -377,8 +572,20 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             )}
 
             <p className="mt-4 text-xs text-stone-500 dark:text-stone-400">
-              Click any Arabic word to hear its pronunciation and inspect its English &amp; Urdu meanings.
+              Click any Arabic word for pronunciation &amp; meaning, or click Tahqeeq on any Ayah for Nahvi, Sarfi &amp; Tashreeh analysis.
             </p>
+
+            {/* Optional Surah-level Shan-e-Nuzul, Tashreeh & Khulasah provision */}
+            <SurahInsightsPanel
+              surah={currentSurah}
+              languageMode={languageMode}
+              isOpen={insightsOpen}
+              onToggleOpen={handleToggleInsights}
+              insights={surahInsights}
+              loading={loadingInsights}
+              error={insightsError}
+              onRetry={handleRetryInsights}
+            />
           </div>
         )}
 
@@ -486,6 +693,24 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                             <span>Play Ayah</span>
                           </>
                         )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAyahTahqeeq(verse)}
+                        aria-expanded={expandedAyahKeys.includes(verse.verseKey)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          expandedAyahKeys.includes(verse.verseKey)
+                            ? 'border-emerald-800 bg-emerald-900 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-emerald-950'
+                            : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-emerald-900/70 dark:bg-[#11241C] dark:text-stone-200 dark:hover:bg-[#162E24]'
+                        }`}
+                      >
+                        <GitBranch className="h-3.5 w-3.5" />
+                        <span>
+                          {expandedAyahKeys.includes(verse.verseKey)
+                            ? 'Hide Tahqeeq'
+                            : 'Tahqeeq · تحقیق'}
+                        </span>
                       </button>
 
                       <button
@@ -619,6 +844,24 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         </p>
                       )}
                     </div>
+                  )}
+
+                  {/* Per-Ayah Nahvi Tarkeeb, Sarfi Tahqeeq & Tashreeh Panel */}
+                  {expandedAyahKeys.includes(verse.verseKey) && (
+                    <AyahTahqeeqPanel
+                      verseKey={verse.verseKey}
+                      languageMode={languageMode}
+                      showNahvi={showNahvi}
+                      showSarfi={showSarfi}
+                      showTashreeh={showTashreeh}
+                      data={tahqeeqMap[verse.verseKey]}
+                      loading={Boolean(loadingTahqeeq[verse.verseKey])}
+                      error={tahqeeqErrors[verse.verseKey]}
+                      onRetry={() => loadVerseTahqeeq(verse)}
+                      onClose={() =>
+                        setExpandedAyahKeys((prev) => prev.filter((k) => k !== verse.verseKey))
+                      }
+                    />
                   )}
                 </article>
               );
