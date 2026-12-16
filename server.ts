@@ -14,6 +14,10 @@ const ayahTahqeeqCache = new Map<string, unknown>();
 const surahAfaalAsmaCache = new Map<string, unknown>();
 const mabadiAnalyzeCache = new Map<string, unknown>();
 const qudooriLessonCache = new Map<string, unknown>();
+const readAloudCache = new Map<string, { mimeType: string; data: string }>();
+const MAX_TTS_CACHE_ITEMS = 120;
+
+const ALLOWED_MALE_VOICES = new Set(['Charon', 'Fenrir', 'Puck']);
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -29,6 +33,20 @@ function getGeminiClient(): GoogleGenAI | null {
     },
   });
 }
+
+// Dedicated v1beta client for TTS (SDK 3.0+ defaults to v1).
+const audioAi =
+  process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+    ? new GoogleGenAI({
+        apiKey: process.env.GEMINI_API_KEY,
+        apiVersion: 'v1beta',
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      })
+    : null;
 
 async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
   let lastErr: unknown;
@@ -910,6 +928,119 @@ ${customArabic}
   } catch (err: unknown) {
     res.status(500).json({
       error: formatGeminiError(err, 'مختصر القدوری کا سبق تیار کرنے میں خرابی پیش آئی۔'),
+    });
+  }
+});
+
+app.post('/api/read-aloud', async (req: Request, res: Response) => {
+  try {
+    const body = req.body as {
+      text?: string;
+      language?: string;
+      voice?: string;
+    };
+
+    const rawText = String(body.text || '').replace(/\s+/g, ' ').trim();
+    if (!rawText) {
+      res.status(400).json({ error: 'پڑھنے کے لیے کوئی متن موجود نہیں۔' });
+      return;
+    }
+
+    if (rawText.length > 2200) {
+      res.status(400).json({
+        error: 'متن بہت طویل ہے؛ براہِ کرم مختصر حصہ پڑھ کر سنائیں۔',
+      });
+      return;
+    }
+
+    const language = body.language === 'ar-SA' ? 'ar-SA' : 'ur-PK';
+    const voice =
+      typeof body.voice === 'string' && ALLOWED_MALE_VOICES.has(body.voice)
+        ? body.voice
+        : 'Charon';
+
+    const cacheKey = `${voice}::${language}::${rawText}`;
+    const cached = readAloudCache.get(cacheKey);
+    if (cached) {
+      res.json({ ...cached, voice, language, cached: true });
+      return;
+    }
+
+    if (!audioAi) {
+      res.status(503).json({
+        error: 'Gemini آڈیو سروس دستیاب نہیں ہے۔',
+        quotaExceeded: false,
+        fallbackAllowed: true,
+      });
+      return;
+    }
+
+    const style =
+      language === 'ar-SA'
+        ? 'Calm, dignified, clear male Islamic scholar reading classical Arabic jurisprudence (fiqh) text slowly with accurate pronunciation and vowel endings.'
+        : 'Warm, dignified, clear male Dars-e-Nizami teacher reading scholarly Urdu translation and commentary at a calm, measured teaching pace.';
+
+    const interaction = await audioAi.interactions.create({
+      model: 'gemini-3.8-flash-lite-tts',
+      input: [
+        {
+          type: 'text',
+          text: rawText,
+          annotations: [
+            {
+              type: 'speech_metadata',
+              style,
+            },
+          ],
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [
+          {
+            language,
+            voice,
+          },
+        ],
+      },
+      store: false,
+    });
+
+    const audio = interaction.output_audio;
+    if (!audio?.data) {
+      res.status(502).json({
+        error: 'آڈیو تیار نہیں ہو سکی۔',
+        fallbackAllowed: true,
+      });
+      return;
+    }
+
+    const result = {
+      mimeType: audio.mime_type || 'audio/wav',
+      data: audio.data,
+    };
+
+    if (readAloudCache.size >= MAX_TTS_CACHE_ITEMS) {
+      const firstKey = readAloudCache.keys().next().value;
+      if (firstKey) readAloudCache.delete(firstKey);
+    }
+    readAloudCache.set(cacheKey, result);
+
+    res.json({ ...result, voice, language, cached: false });
+  } catch (err: unknown) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const isQuota =
+      rawMsg.includes('429') ||
+      rawMsg.includes('Quota exceeded') ||
+      rawMsg.includes('per day') ||
+      rawMsg.includes('Free Tier') ||
+      rawMsg.includes('RESOURCE_EXHAUSTED');
+    res.status(isQuota ? 429 : 500).json({
+      error: isQuota
+        ? 'قدرتی آواز (AI TTS) کی روزانہ حد مکمل ہو چکی ہے۔ ابھی براؤزر کی مردانہ آواز سے سنایا جا رہا ہے۔'
+        : formatGeminiError(err, 'آڈیو تیار کرنے میں خرابی پیش آئی۔'),
+      quotaExceeded: isQuota,
+      fallbackAllowed: true,
     });
   }
 });

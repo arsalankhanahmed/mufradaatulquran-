@@ -1,5 +1,7 @@
 import React from 'react';
 import { Check } from 'lucide-react';
+import type { ReadAloudLang } from '../hooks/useReadAloud';
+import { ReadAloudButton } from './ReadAloudControls';
 import type { QudooriLesson, QudooriWordItem } from '../types/quran';
 
 interface QudooriLessonBodyProps {
@@ -11,6 +13,11 @@ interface QudooriLessonBodyProps {
   selectedWord: { word: QudooriWordItem; lessonId: string; label: string } | null;
   getWordCardId: (lessonId: string, arabic: string) => string;
   onSelectWord: (item: { word: QudooriWordItem; lessonId: string; label: string }) => void;
+  readAloud?: {
+    playingKey: string | null;
+    loadingKey: string | null;
+    onToggle: (params: { key: string; text: string; lang: ReadAloudLang }) => void;
+  };
 }
 
 export const QudooriLessonBody: React.FC<QudooriLessonBodyProps> = ({
@@ -22,15 +29,46 @@ export const QudooriLessonBody: React.FC<QudooriLessonBodyProps> = ({
   selectedWord,
   getWordCardId,
   onSelectWord,
+  readAloud,
 }) => {
+  const fullUrduTranslationText = lesson.lineByLineTranslation
+    .map((l) => l.urduSentence)
+    .filter(Boolean)
+    .join(' ۔ ');
+  const commentaryText = [
+    lesson.commentary.overviewUrdu,
+    ...lesson.commentary.masailUrdu,
+  ]
+    .filter(Boolean)
+    .join(' ۔ ');
+  const summaryText = [
+    lesson.summary.khulasaUrdu,
+    ...lesson.summary.keyPointsUrdu,
+  ]
+    .filter(Boolean)
+    .join(' ۔ ');
+
   return (
     <div>
       {/* PART 1: اصل عربی عبارت */}
       <section className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-            01. Original Arabic Text (With Diacritics)
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+              01. Original Arabic Text (With Diacritics)
+            </h2>
+            {readAloud && (
+              <ReadAloudButton
+                audioKey={`qudoori-lesson-${lesson.id}-ar`}
+                text={lesson.arabicText}
+                lang="ar-SA"
+                label="عربی سنیں"
+                playingKey={readAloud.playingKey}
+                loadingKey={readAloud.loadingKey}
+                onToggle={readAloud.onToggle}
+              />
+            )}
+          </div>
           <span
             dir="rtl"
             className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300"
@@ -105,10 +143,23 @@ export const QudooriLessonBody: React.FC<QudooriLessonBodyProps> = ({
 
       {/* PART 3: بامحاورہ / سطر بہ سطر ترجمہ */}
       <section className="mt-8 space-y-3 border-t border-stone-200/70 pt-7 dark:border-emerald-900/50">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-            03. Line-by-Line Idiomatic Translation
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+              03. Line-by-Line Idiomatic Translation
+            </h2>
+            {readAloud && fullUrduTranslationText && (
+              <ReadAloudButton
+                audioKey={`qudoori-lesson-${lesson.id}-tr`}
+                text={fullUrduTranslationText}
+                lang="ur-PK"
+                label="ترجمہ سنیں"
+                playingKey={readAloud.playingKey}
+                loadingKey={readAloud.loadingKey}
+                onToggle={readAloud.onToggle}
+              />
+            )}
+          </div>
           <span
             dir="rtl"
             className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300"
@@ -133,10 +184,23 @@ export const QudooriLessonBody: React.FC<QudooriLessonBodyProps> = ({
 
       {/* PART 4: مفصل تشریح اور فقہی مسائل */}
       <section className="mt-8 space-y-5 border-t border-stone-200/70 pt-7 dark:border-emerald-900/50">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-            04. Detailed Commentary &amp; Fiqhi Rulings
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+              04. Detailed Commentary &amp; Fiqhi Rulings
+            </h2>
+            {readAloud && commentaryText && (
+              <ReadAloudButton
+                audioKey={`qudoori-lesson-${lesson.id}-cm`}
+                text={commentaryText}
+                lang="ur-PK"
+                label="تشریح سنیں"
+                playingKey={readAloud.playingKey}
+                loadingKey={readAloud.loadingKey}
+                onToggle={readAloud.onToggle}
+              />
+            )}
+          </div>
           <span
             dir="rtl"
             className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300"
@@ -203,10 +267,23 @@ export const QudooriLessonBody: React.FC<QudooriLessonBodyProps> = ({
 
       {/* PART 5: خلاصہ اور اہم نکات */}
       <section className="mt-8 space-y-4 border-t border-stone-200/70 pt-7 dark:border-emerald-900/50">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-            05. Summary &amp; Key Takeaways
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+              05. Summary &amp; Key Takeaways
+            </h2>
+            {readAloud && summaryText && (
+              <ReadAloudButton
+                audioKey={`qudoori-lesson-${lesson.id}-sum`}
+                text={summaryText}
+                lang="ur-PK"
+                label="خلاصہ سنیں"
+                playingKey={readAloud.playingKey}
+                loadingKey={readAloud.loadingKey}
+                onToggle={readAloud.onToggle}
+              />
+            )}
+          </div>
           <span
             dir="rtl"
             className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300"

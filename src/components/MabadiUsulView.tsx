@@ -23,6 +23,8 @@ import {
   loadMabadiAnalyses,
   saveMabadiAnalyses,
 } from '../services/mabadiService';
+import { ReadAloudButton, ReadAloudSettingsBar } from './ReadAloudControls';
+import { useReadAloud } from '../hooks/useReadAloud';
 import type {
   MabadiAnalysis,
   MabadiChapter,
@@ -68,6 +70,7 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
   // Nahvi Tarkeeb & Sarfi Tahqeeq toggles alongside Day/Night mode
   const [showNahvi, setShowNahvi] = useState(false);
   const [showSarfi, setShowSarfi] = useState(false);
+  const readAloud = useReadAloud();
 
   // Selected word for quick-save bottom bar
   const [selectedWord, setSelectedWord] = useState<{
@@ -432,6 +435,22 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
             </p>
           </header>
 
+          {/* Male-Voice Read Aloud Controls */}
+          <div className="mb-6">
+            <ReadAloudSettingsBar
+              voice={readAloud.voice}
+              onVoiceChange={readAloud.setVoice}
+              engine={readAloud.engine}
+              onEngineChange={readAloud.setEngine}
+              playbackRate={readAloud.playbackRate}
+              onRateChange={readAloud.setPlaybackRate}
+              playingKey={readAloud.playingKey}
+              onStop={readAloud.stop}
+              notice={readAloud.notice}
+              onDismissNotice={readAloud.clearNotice}
+            />
+          </div>
+
           {/* Arabic Passage Input Box */}
           <section
             aria-label="Paste Arabic passage for analysis"
@@ -581,15 +600,27 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteAnalysis(analysis.id)}
-                    aria-label="Delete saved passage analysis"
-                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-emerald-900/70 dark:text-stone-400 dark:hover:border-red-900/60 dark:hover:bg-red-950/30 dark:hover:text-red-300"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>Delete</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <ReadAloudButton
+                      audioKey={`mabadi-${analysis.id}-ar`}
+                      text={analysis.arabicText}
+                      lang="ar-SA"
+                      label="عربی سنیں"
+                      playingKey={readAloud.playingKey}
+                      loadingKey={readAloud.loadingKey}
+                      onToggle={readAloud.toggleSpeak}
+                      size="sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAnalysis(analysis.id)}
+                      aria-label="Delete saved passage analysis"
+                      className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-emerald-900/70 dark:text-stone-400 dark:hover:border-red-900/60 dark:hover:bg-red-950/30 dark:hover:text-red-300"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Original Arabic Text */}
@@ -659,10 +690,21 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
 
                 {/* Flowing Urdu Translation */}
                 <section className="space-y-2 border-t border-stone-200/70 pt-6 dark:border-emerald-900/50">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                      Flowing Urdu Translation
-                    </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                        Flowing Urdu Translation
+                      </h3>
+                      <ReadAloudButton
+                        audioKey={`mabadi-${analysis.id}-tr`}
+                        text={analysis.urduTranslation}
+                        lang="ur-PK"
+                        label="ترجمہ سنیں"
+                        playingKey={readAloud.playingKey}
+                        loadingKey={readAloud.loadingKey}
+                        onToggle={readAloud.toggleSpeak}
+                      />
+                    </div>
                     <span dir="rtl" className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300">
                       بامحاورہ اردو ترجمہ
                     </span>
@@ -674,10 +716,21 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
 
                 {/* Tashreeh & Mafhoom */}
                 <section className="mt-6 space-y-2 border-t border-stone-200/70 pt-6 dark:border-emerald-900/50">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                      01. Tashreeh &amp; Mafhoom
-                    </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                        01. Tashreeh &amp; Mafhoom
+                      </h3>
+                      <ReadAloudButton
+                        audioKey={`mabadi-${analysis.id}-ts`}
+                        text={analysis.tashreehUrdu}
+                        lang="ur-PK"
+                        label="تشریح سنیں"
+                        playingKey={readAloud.playingKey}
+                        loadingKey={readAloud.loadingKey}
+                        onToggle={readAloud.toggleSpeak}
+                      />
+                    </div>
                     <span dir="rtl" className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300">
                       تشریح و مفہوم
                     </span>
@@ -690,10 +743,21 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
                 {/* Khulasa & Conclusion side-by-side on desktop */}
                 <div className="mt-6 grid gap-6 border-t border-stone-200/70 pt-6 dark:border-emerald-900/50 md:grid-cols-2">
                   <section className="space-y-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                        02. Khulasa
-                      </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                          02. Khulasa
+                        </h3>
+                        <ReadAloudButton
+                          audioKey={`mabadi-${analysis.id}-kh`}
+                          text={analysis.khulasaUrdu}
+                          lang="ur-PK"
+                          label="سنیں"
+                          playingKey={readAloud.playingKey}
+                          loadingKey={readAloud.loadingKey}
+                          onToggle={readAloud.toggleSpeak}
+                        />
+                      </div>
                       <span dir="rtl" className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300">
                         خلاصہ
                       </span>
@@ -704,10 +768,21 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
                   </section>
 
                   <section className="space-y-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                        03. Conclusion / Principle
-                      </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                          03. Conclusion / Principle
+                        </h3>
+                        <ReadAloudButton
+                          audioKey={`mabadi-${analysis.id}-cn`}
+                          text={analysis.conclusionUrdu}
+                          lang="ur-PK"
+                          label="سنیں"
+                          playingKey={readAloud.playingKey}
+                          loadingKey={readAloud.loadingKey}
+                          onToggle={readAloud.toggleSpeak}
+                        />
+                      </div>
                       <span dir="rtl" className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300">
                         نتیجہ / حاصلِ بحث
                       </span>
@@ -840,6 +915,17 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  <ReadAloudButton
+                    audioKey={`mabadi-word-${selectedWord.analysisId}-${selectedWord.word.arabic}`}
+                    text={selectedWord.word.arabic}
+                    lang="ar-SA"
+                    label="تلفظ"
+                    playingKey={readAloud.playingKey}
+                    loadingKey={readAloud.loadingKey}
+                    onToggle={readAloud.toggleSpeak}
+                    size="sm"
+                    title="لفظ کا تلفظ مردانہ آواز میں سنیں"
+                  />
                   <button
                     type="button"
                     disabled={reviewIds.has(

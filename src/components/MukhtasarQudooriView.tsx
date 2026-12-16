@@ -31,6 +31,8 @@ import {
   saveQudooriLessons,
 } from '../services/qudooriService';
 import { QudooriLessonBody } from './QudooriLessonBody';
+import { ReadAloudButton, ReadAloudSettingsBar } from './ReadAloudControls';
+import { useReadAloud } from '../hooks/useReadAloud';
 import type {
   QudooriBab,
   QudooriKitab,
@@ -93,6 +95,16 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
     customArabic?: string;
     paragraphIndex?: number;
   } | null>(null);
+
+  const readAloud = useReadAloud();
+  const readAloudProp = useMemo(
+    () => ({
+      playingKey: readAloud.playingKey,
+      loadingKey: readAloud.loadingKey,
+      onToggle: readAloud.toggleSpeak,
+    }),
+    [readAloud.playingKey, readAloud.loadingKey, readAloud.toggleSpeak],
+  );
 
   const [selectedWord, setSelectedWord] = useState<{
     word: QudooriWordItem;
@@ -225,6 +237,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
     setSelectedWord(null);
     setMatnSearch('');
     setExpandedParaIndices({ 1: true });
+    readAloud.stop();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -811,6 +824,22 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
             </div>
           </header>
 
+          {/* Male-Voice Read Aloud Controls */}
+          <div className="mb-6">
+            <ReadAloudSettingsBar
+              voice={readAloud.voice}
+              onVoiceChange={readAloud.setVoice}
+              engine={readAloud.engine}
+              onEngineChange={readAloud.setEngine}
+              playbackRate={readAloud.playbackRate}
+              onRateChange={readAloud.setPlaybackRate}
+              playingKey={readAloud.playingKey}
+              onStop={readAloud.stop}
+              notice={readAloud.notice}
+              onDismissNotice={readAloud.clearNotice}
+            />
+          </div>
+
           {/* Optional Custom Arabic Matn Paste Box */}
           {showCustomPaste && (
             <section
@@ -1007,7 +1036,18 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                             )}
                           </div>
 
-                          <div className="no-print flex items-center gap-2">
+                          <div className="no-print flex flex-wrap items-center gap-2">
+                            <ReadAloudButton
+                              audioKey={`qudoori-para-${scopeKey}-${paragraphIndex}`}
+                              text={para.text}
+                              lang="ar-SA"
+                              label="سنیں"
+                              playingKey={readAloud.playingKey}
+                              loadingKey={readAloud.loadingKey}
+                              onToggle={readAloud.toggleSpeak}
+                              size="sm"
+                              title="یہ عربی فقرہ مردانہ آواز میں سنیں"
+                            />
                             {lesson ? (
                               <button
                                 type="button"
@@ -1099,6 +1139,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                               selectedWord={selectedWord}
                               getWordCardId={getWordCardId}
                               onSelectWord={setSelectedWord}
+                              readAloud={readAloudProp}
                             />
 
                             {nextPair && (
@@ -1283,6 +1324,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                       selectedWord={selectedWord}
                       getWordCardId={getWordCardId}
                       onSelectWord={setSelectedWord}
+                      readAloud={readAloudProp}
                     />
                   </article>
                 ))}
@@ -1311,6 +1353,17 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  <ReadAloudButton
+                    audioKey={`qudoori-word-${selectedWord.lessonId}-${selectedWord.word.arabic}`}
+                    text={selectedWord.word.arabic}
+                    lang="ar-SA"
+                    label="تلفظ"
+                    playingKey={readAloud.playingKey}
+                    loadingKey={readAloud.loadingKey}
+                    onToggle={readAloud.toggleSpeak}
+                    size="sm"
+                    title="لفظ کا تلفظ مردانہ آواز میں سنیں"
+                  />
                   <button
                     type="button"
                     disabled={reviewIds.has(
