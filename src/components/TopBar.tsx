@@ -12,7 +12,7 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'afaal-asma', label: 'Afaal & Asma' },
   { id: 'common', label: 'Common Words' },
   { id: 'quiz', label: 'Quiz' },
-  { id: 'review', label: 'Spaced Review' },
+  { id: 'books', label: 'Books' },
 ];
 
 export const TopBar: React.FC<TopBarProps> = ({ activeView, onNavigate, dueReviewCount }) => {
@@ -34,7 +34,9 @@ export const TopBar: React.FC<TopBarProps> = ({ activeView, onNavigate, dueRevie
         {/* Zone 2: Clean single-line text navigation links */}
         <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
-            const isActive = activeView === item.id;
+            const isActive =
+              activeView === item.id ||
+              (item.id === 'books' && (activeView === 'qudoori' || activeView === 'mabadi'));
             return (
               <button
                 key={item.id}
@@ -76,7 +78,9 @@ export const TopBar: React.FC<TopBarProps> = ({ activeView, onNavigate, dueRevie
         aria-label="Mobile navigation"
       >
         {NAV_ITEMS.map((item) => {
-          const isActive = activeView === item.id;
+          const isActive =
+            activeView === item.id ||
+            (item.id === 'books' && (activeView === 'qudoori' || activeView === 'mabadi'));
           return (
             <button
               key={item.id}

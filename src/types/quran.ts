@@ -1,4 +1,4 @@
-export type AppView = 'dictionary' | 'afaal-asma' | 'common' | 'quiz' | 'review';
+export type AppView = 'dictionary' | 'afaal-asma' | 'common' | 'quiz' | 'books' | 'mabadi' | 'qudoori' | 'review';
 
 export type LanguageDisplayMode = 'both' | 'urdu' | 'english';
 
@@ -150,3 +150,136 @@ export interface AyahTahqeeq {
     lessonEnglish: string;
   };
 }
+
+export interface MabadiChapter {
+  id: string;
+  order: string;
+  sectionUrdu: string;
+  titleArabic: string;
+  titleUrdu: string;
+  descriptionUrdu: string;
+  sampleArabic: string;
+}
+
+export interface MabadiWordItem {
+  arabic: string;
+  urduMeaning: string;
+  wordClassUrdu: string;
+}
+
+export interface MabadiNahviItem {
+  phraseArabic: string;
+  roleUrdu: string;
+  irabUrdu: string;
+}
+
+export interface MabadiSarfiItem {
+  wordArabic: string;
+  root: string;
+  bab: string;
+  wazn: string;
+  wordTypeUrdu: string;
+  seeghaUrdu: string;
+  noteUrdu: string;
+}
+
+export interface MabadiAnalysis {
+  id: string;
+  chapterId: string;
+  chapterTitleArabic: string;
+  chapterTitleUrdu: string;
+  createdAt: number;
+  arabicText: string;
+  words: MabadiWordItem[];
+  urduTranslation: string;
+  tashreehUrdu: string;
+  khulasaUrdu: string;
+  conclusionUrdu: string;
+  nahviTarkeeb: {
+    sentenceTypeUrdu: string;
+    summaryUrdu: string;
+    breakdown: MabadiNahviItem[];
+  };
+  sarfiTahqeeq: {
+    words: MabadiSarfiItem[];
+  };
+}
+
+export type QudooriCategoryId = 'transactions' | 'family' | 'penal_judiciary' | 'ethics_inheritance';
+
+export interface QudooriCategory {
+  id: QudooriCategoryId;
+  order: string;
+  titleArabic: string;
+  titleUrdu: string;
+  titleEnglish: string;
+}
+
+export interface QudooriBab {
+  id: string;
+  titleArabic: string;
+  titleUrdu: string;
+  descriptionUrdu: string;
+}
+
+export interface QudooriKitab {
+  id: string;
+  order: string;
+  categoryId: QudooriCategoryId;
+  titleArabic: string;
+  titleUrdu: string;
+  descriptionUrdu: string;
+  subChapters: QudooriBab[];
+}
+
+export interface QudooriWordItem {
+  arabic: string;
+  urduMeaning: string;
+  noteUrdu: string;
+}
+
+export interface QudooriLineItem {
+  arabicSentence: string;
+  urduSentence: string;
+}
+
+export interface QudooriMatnParagraph {
+  text: string;
+  page: number;
+  pageEnd: number;
+}
+
+export interface QudooriLesson {
+  id: string;
+  kitabId: string;
+  babId: string | null;
+  paragraphIndex?: number;
+  titleArabic: string;
+  titleUrdu: string;
+  sourceMode: 'curriculum' | 'custom';
+  createdAt: number;
+  arabicText: string;
+  words: QudooriWordItem[];
+  lineByLineTranslation: QudooriLineItem[];
+  commentary: {
+    sourcesCitedUrdu: string;
+    overviewUrdu: string;
+    masailUrdu: string[];
+    sharaetUrdu: string[];
+    dalailUrdu: string[];
+  };
+  summary: {
+    khulasaUrdu: string;
+    keyPointsUrdu: string[];
+  };
+  nahviTarkeeb: {
+    sentenceTypeUrdu: string;
+    summaryUrdu: string;
+    breakdown: MabadiNahviItem[];
+  };
+  sarfiTahqeeq: {
+    words: MabadiSarfiItem[];
+  };
+}
+
+

@@ -12,6 +12,8 @@ app.use(express.json({ limit: '1mb' }));
 const surahInsightsCache = new Map<number, unknown>();
 const ayahTahqeeqCache = new Map<string, unknown>();
 const surahAfaalAsmaCache = new Map<string, unknown>();
+const mabadiAnalyzeCache = new Map<string, unknown>();
+const qudooriLessonCache = new Map<string, unknown>();
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -36,7 +38,17 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
     } catch (err: unknown) {
       lastErr = err;
       const msg = err instanceof Error ? err.message : String(err);
-      const isTransient = msg.includes('503') || msg.includes('429') || msg.includes('UNAVAILABLE');
+      const isDailyQuota =
+        msg.includes('per day') ||
+        msg.includes('Free Tier') ||
+        msg.includes('Quota exceeded');
+      if (isDailyQuota) {
+        throw new Error(
+          'آج کے لیے نیا AI سبق بنانے کی روزانہ حد مکمل ہو چکی ہے۔ تمام پہلے سے تیار شدہ اسباق فوری پڑھنے کے لیے دستیاب ہیں، اور آپ اپنی عبارت چسپاں کر کے دوبارہ بعد میں کوشش کر سکتے ہیں۔',
+        );
+      }
+      const isTransient =
+        msg.includes('503') || msg.includes('429') || msg.includes('UNAVAILABLE');
       if (!isTransient || attempt === retries) {
         throw err;
       }
@@ -492,6 +504,413 @@ Return two structured lists in BOTH Urdu and English:
     res.json(payload);
   } catch (err: unknown) {
     res.status(500).json({ error: formatGeminiError(err, 'Failed to extract Surah Afaal & Asma') });
+  }
+});
+
+app.post('/api/mabadi-analyze', async (req: Request, res: Response) => {
+  try {
+    const body = req.body as {
+      chapterId?: string;
+      chapterTitleArabic?: string;
+      chapterTitleUrdu?: string;
+      arabicText?: string;
+    };
+
+    const chapterId = String(body.chapterId || '').trim();
+    const arabicText = String(body.arabicText || '').trim();
+
+    if (!chapterId || !arabicText) {
+      res.status(400).json({ error: 'براہِ کرم باب منتخب کریں اور عربی عبارت درج کریں۔' });
+      return;
+    }
+
+    if (arabicText.length > 2500) {
+      res.status(400).json({
+        error: 'عبارت بہت طویل ہے؛ براہِ کرم ایک وقت میں زیادہ سے زیادہ 2500 حروف کا اقتباس چسپاں کریں۔',
+      });
+      return;
+    }
+
+    const cacheKey = `${chapterId}:${arabicText.replace(/\s+/g, ' ')}`;
+    const cached = mabadiAnalyzeCache.get(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Please check Settings > Secrets.',
+      });
+      return;
+    }
+
+    const prompt = `Analyze the following Arabic passage from the Hanafi Usul al-Fiqh textbook "Mabadi al-Usul" (مبادئ الأصول) by Mufti Saeed Ahmad Palanpuri (رحمہ اللہ):
+
+Chapter: ${body.chapterTitleArabic || ''} (${body.chapterTitleUrdu || ''})
+Arabic Passage (عبارت):
+${arabicText}
+
+Return the COMPLETE analysis strictly in eloquent, accurate scholarly **Urdu script** (using classical Arabic-Urdu terms for Nahw, Sarf, and Hanafi Usul al-Fiqh — NO English translations anywhere):
+1. words: word-by-word breakdown of every meaningful Arabic word in the passage (in exact order), giving:
+   - arabic: the word with clear diacritics where helpful
+   - urduMeaning: concise contextual Urdu meaning
+   - wordClassUrdu: short grammatical label in Urdu (e.g. اسم / مضاف, فعلِ ماضی, حرفِ جر, صفت)
+2. urduTranslation: smooth, faithful flowing Urdu translation (بامحاورہ اردو ترجمہ).
+3. tashreehUrdu: clear scholarly Tashreeh & Mafhoom (تشریح و مفہوم) explaining the Usul al-Fiqh concepts, key terms, and Hanafi legal context with brief practical example if relevant.
+4. khulasaUrdu: concise Khulasa (خلاصہ — 2 to 3 crisp Urdu sentences summarizing the passage).
+5. conclusionUrdu: clear Conclusion / Practical Principle (نتیجہ / حاصلِ بحث — the rule/takeaway a Dars-e-Nizami student should memorize).
+6. nahviTarkeeb (نحوی ترکیب):
+   - sentenceTypeUrdu (e.g. جملہ اسمیہ خبریہ / جملہ فعلیہ)
+   - summaryUrdu (concise overall syntactic overview in Urdu)
+   - breakdown: phrase-by-phrase grammatical roles (phraseArabic, roleUrdu, irabUrdu).
+7. sarfiTahqeeq (صرفی تحقیق):
+   - words: morphology for the key/derived Arabic words in the passage (wordArabic, root, bab, wazn, wordTypeUrdu, seeghaUrdu, noteUrdu).`;
+
+    const response = await withRetry(() =>
+      ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'You are a senior Dars-e-Nizami teacher specializing in Hanafi Usul al-Fiqh (especially Mabadi al-Usul by Mufti Saeed Ahmad Palanpuri and Usul al-Shashi), Arabic Nahw (نحو), and Arabic Sarf (صرف). Respond exclusively in natural, clear scholarly Urdu script with accurate classical Arabic grammar and Usuli terminology.',
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              words: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    arabic: { type: Type.STRING },
+                    urduMeaning: { type: Type.STRING },
+                    wordClassUrdu: { type: Type.STRING },
+                  },
+                  required: ['arabic', 'urduMeaning', 'wordClassUrdu'],
+                },
+              },
+              urduTranslation: { type: Type.STRING },
+              tashreehUrdu: { type: Type.STRING },
+              khulasaUrdu: { type: Type.STRING },
+              conclusionUrdu: { type: Type.STRING },
+              nahviTarkeeb: {
+                type: Type.OBJECT,
+                properties: {
+                  sentenceTypeUrdu: { type: Type.STRING },
+                  summaryUrdu: { type: Type.STRING },
+                  breakdown: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        phraseArabic: { type: Type.STRING },
+                        roleUrdu: { type: Type.STRING },
+                        irabUrdu: { type: Type.STRING },
+                      },
+                      required: ['phraseArabic', 'roleUrdu', 'irabUrdu'],
+                    },
+                  },
+                },
+                required: ['sentenceTypeUrdu', 'summaryUrdu', 'breakdown'],
+              },
+              sarfiTahqeeq: {
+                type: Type.OBJECT,
+                properties: {
+                  words: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        wordArabic: { type: Type.STRING },
+                        root: { type: Type.STRING },
+                        bab: { type: Type.STRING },
+                        wazn: { type: Type.STRING },
+                        wordTypeUrdu: { type: Type.STRING },
+                        seeghaUrdu: { type: Type.STRING },
+                        noteUrdu: { type: Type.STRING },
+                      },
+                      required: [
+                        'wordArabic',
+                        'root',
+                        'bab',
+                        'wazn',
+                        'wordTypeUrdu',
+                        'seeghaUrdu',
+                        'noteUrdu',
+                      ],
+                    },
+                  },
+                },
+                required: ['words'],
+              },
+            },
+            required: [
+              'words',
+              'urduTranslation',
+              'tashreehUrdu',
+              'khulasaUrdu',
+              'conclusionUrdu',
+              'nahviTarkeeb',
+              'sarfiTahqeeq',
+            ],
+          },
+        },
+      }),
+    );
+
+    const parsed = JSON.parse((response.text ?? '{}').trim()) as Record<string, unknown>;
+    const payload = {
+      id: `mabadi-${Date.now()}`,
+      chapterId,
+      chapterTitleArabic: body.chapterTitleArabic || '',
+      chapterTitleUrdu: body.chapterTitleUrdu || '',
+      createdAt: Date.now(),
+      arabicText,
+      ...parsed,
+    };
+
+    mabadiAnalyzeCache.set(cacheKey, payload);
+    res.json(payload);
+  } catch (err: unknown) {
+    res.status(500).json({ error: formatGeminiError(err, 'عبارت کی تحقیق میں خرابی پیش آئی۔') });
+  }
+});
+
+app.post('/api/qudoori-lesson', async (req: Request, res: Response) => {
+  try {
+    const body = req.body as {
+      kitabId?: string;
+      babId?: string | null;
+      paragraphIndex?: number;
+      titleArabic?: string;
+      titleUrdu?: string;
+      arabicText?: string;
+    };
+
+    const kitabId = String(body.kitabId || '').trim();
+    const babId = body.babId ? String(body.babId).trim() : null;
+    const paragraphIndex =
+      typeof body.paragraphIndex === 'number' && Number.isFinite(body.paragraphIndex) && body.paragraphIndex > 0
+        ? Math.floor(body.paragraphIndex)
+        : undefined;
+    const titleArabic = String(body.titleArabic || '').trim();
+    const titleUrdu = String(body.titleUrdu || '').trim();
+    const customArabic = String(body.arabicText || '').trim();
+
+    if (!kitabId) {
+      res.status(400).json({ error: 'براہِ کرم کتاب یا باب منتخب کریں۔' });
+      return;
+    }
+
+    const excludedIds = ['taharah', 'salah', 'zakah', 'sawm', 'hajj'];
+    if (excludedIds.includes(kitabId.toLowerCase())) {
+      res.status(400).json({
+        error: 'اس نصاب میں عبادات (طہارت، نماز، زکوٰۃ، روزہ، حج) کے ابواب شامل نہیں ہیں۔',
+      });
+      return;
+    }
+
+    if (customArabic.length > 2500) {
+      res.status(400).json({
+        error: 'عبارت بہت طویل ہے (زیادہ سے زیادہ 2500 حروف درج کریں)۔',
+      });
+      return;
+    }
+
+    const cacheKey = `${kitabId}::${babId || 'root'}::${paragraphIndex ?? 'custom'}::${customArabic.replace(/\s+/g, ' ')}`;
+    const cached = qudooriLessonCache.get(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Please check Settings > Secrets.',
+      });
+      return;
+    }
+
+    const sourceMode = customArabic && !paragraphIndex ? 'custom' : 'curriculum';
+    const userPrompt = customArabic
+      ? `آپ ایک ماہر حنفی مفتی اور درسِ نظامی کے مدرس ہیں جو مختصر القدوری (اللباب، الجوهرة النيرة، اور الهدایة کی روشنی میں) پڑھا رہے ہیں۔
+منتخب باب: ${titleArabic} (${titleUrdu})${paragraphIndex ? ` — فقرہ نمبر ${paragraphIndex}` : ''}
+عربی عبارت:
+"""
+${customArabic}
+"""
+انتہائی اہم ہدایت: دی گئی عربی عبارت کا کوئی ایک جملہ، مسئلہ یا شرط ہرگز حذف یا مختصر نہ کریں۔ پوری عبارت کا مکمل 5 حصوں پر مشتمل اردو درس تیار کریں:
+1. arabicText: پوری اصل عربی عبارت بغیر کسی حذف کے، مکمل اور درست اعراب کے ساتھ۔
+2. words: عبارت کے تمام اہم و بنیادی الفاظ کا تسلسل کے ساتھ لفظ بہ لفظ اردو ترجمہ (زیادہ سے زیادہ 35 کلمات، مختصر صرفی/فقہی اشارہ کے ساتھ) تاکہ کوئی اہم لفظ نہ چھوٹے۔
+3. lineByLineTranslation: عبارت کے ہر ایک جملے/مسئلے کو ترتیب سے الگ سطر میں لکھ کر اس کا مکمل بامحاورہ اردو ترجمہ (کوئی جملہ نہ چھوڑیں)۔
+4. commentary: مستند شرح (اللباب، الجوهرة النيرة، الهدایة)؛ اس عبارت کے ہر فقہی مسئلے، اختلافِ ائمہ (اگر ہو)، شرائط اور دلائل/علت کی واضح نکات میں تشریح کریں۔
+5. summary: جامع خلاصہ اور 3 تا 5 امتحانی نکات۔
+آخر میں nahviTarkeeb (4 تا 6 اہم مرکبات) اور sarfiTahqeeq (5 تا 8 اہم کلمات) شامل کریں۔`
+      : `آپ ایک ماہر حنفی مفتی اور درسِ نظامی کے مدرس ہیں جو مختصر القدوری (اللباب، الجوهرة النيرة، اور الهدایة کی روشنی میں) پڑھا رہے ہیں۔
+منتخب کتاب/باب: ${titleArabic} (${titleUrdu})
+اس باب کی ایک مشہور، بنیادی اور مکمل عربی عبارت (اعراب کے ساتھ) منتخب کر کے اس کا 5 حصوں پر مشتمل اردو درس تیار کریں:
+1. arabicText: اصل عربی عبارت مکمل اعراب کے ساتھ۔
+2. words: اہم الفاظ کا لفظ بہ لفظ اردو ترجمہ (14 تا 24 کلمات، مادہ یا فقہی اشارہ کے ساتھ)۔
+3. lineByLineTranslation: ہر جملے کا سطر بہ سطر بامحاورہ اردو ترجمہ۔
+4. commentary: مستند شرح (اللباب، الجوهرة النيرة، الهدایة)؛ 3 تا 5 نکات ہر حصے (مسائل، شرائط، دلائل/علت) میں۔
+5. summary: جامع خلاصہ اور 3 تا 4 امتحانی نکات۔
+آخر میں nahviTarkeeb (4 تا 5 اہم مرکبات) اور sarfiTahqeeq (4 تا 6 اہم کلمات) شامل کریں۔ عبادات (طہارت، نماز، زکوٰۃ، روزہ، حج) شامل نہ کریں۔`;
+
+    const interaction = await withRetry(
+      () =>
+        ai.interactions.create({
+          model: 'gemini-4-hydrogen',
+          store: false,
+        system_instruction:
+          'You are an expert Hanafi Fiqh scholar (Mufti) teaching Mukhtasar al-Qudoori in Dars-e-Nizami using classical commentaries (Al-Lubab fi Sharh al-Kitab, Al-Jawharah al-Nayyirah, Al-Hidayah). Respond strictly in JSON matching the schema. Write all explanations in clear scholarly Urdu script (keep Arabic matn and grammatical/root terms in Arabic with accurate diacritics). Never include Ibadat chapters (Taharah, Salah, Zakah, Sawm, Hajj).',
+        input: userPrompt,
+        generation_config: {
+          thinking_level: 'low',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              arabicText: { type: 'string' },
+              words: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    arabic: { type: 'string' },
+                    urduMeaning: { type: 'string' },
+                    noteUrdu: { type: 'string' },
+                  },
+                  required: ['arabic', 'urduMeaning', 'noteUrdu'],
+                },
+              },
+              lineByLineTranslation: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    arabicSentence: { type: 'string' },
+                    urduSentence: { type: 'string' },
+                  },
+                  required: ['arabicSentence', 'urduSentence'],
+                },
+              },
+              commentary: {
+                type: 'object',
+                properties: {
+                  sourcesCitedUrdu: { type: 'string' },
+                  overviewUrdu: { type: 'string' },
+                  masailUrdu: { type: 'array', items: { type: 'string' } },
+                  sharaetUrdu: { type: 'array', items: { type: 'string' } },
+                  dalailUrdu: { type: 'array', items: { type: 'string' } },
+                },
+                required: [
+                  'sourcesCitedUrdu',
+                  'overviewUrdu',
+                  'masailUrdu',
+                  'sharaetUrdu',
+                  'dalailUrdu',
+                ],
+              },
+              summary: {
+                type: 'object',
+                properties: {
+                  khulasaUrdu: { type: 'string' },
+                  keyPointsUrdu: { type: 'array', items: { type: 'string' } },
+                },
+                required: ['khulasaUrdu', 'keyPointsUrdu'],
+              },
+              nahviTarkeeb: {
+                type: 'object',
+                properties: {
+                  sentenceTypeUrdu: { type: 'string' },
+                  summaryUrdu: { type: 'string' },
+                  breakdown: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        phraseArabic: { type: 'string' },
+                        roleUrdu: { type: 'string' },
+                        irabUrdu: { type: 'string' },
+                      },
+                      required: ['phraseArabic', 'roleUrdu', 'irabUrdu'],
+                    },
+                  },
+                },
+                required: ['sentenceTypeUrdu', 'summaryUrdu', 'breakdown'],
+              },
+              sarfiTahqeeq: {
+                type: 'object',
+                properties: {
+                  words: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        wordArabic: { type: 'string' },
+                        root: { type: 'string' },
+                        bab: { type: 'string' },
+                        wazn: { type: 'string' },
+                        wordTypeUrdu: { type: 'string' },
+                        seeghaUrdu: { type: 'string' },
+                        noteUrdu: { type: 'string' },
+                      },
+                      required: [
+                        'wordArabic',
+                        'root',
+                        'bab',
+                        'wazn',
+                        'wordTypeUrdu',
+                        'seeghaUrdu',
+                        'noteUrdu',
+                      ],
+                    },
+                  },
+                },
+                required: ['words'],
+              },
+            },
+            required: [
+              'arabicText',
+              'words',
+              'lineByLineTranslation',
+              'commentary',
+              'summary',
+              'nahviTarkeeb',
+              'sarfiTahqeeq',
+            ],
+          },
+        },
+      }),
+      1,
+    );
+
+    const parsed = JSON.parse((interaction.output_text ?? '{}').trim()) as Record<string, unknown>;
+    const payload = {
+      id: `qudoori-${Date.now()}`,
+      kitabId,
+      babId,
+      ...(paragraphIndex !== undefined ? { paragraphIndex } : {}),
+      titleArabic,
+      titleUrdu,
+      sourceMode,
+      createdAt: Date.now(),
+      ...parsed,
+    };
+
+    qudooriLessonCache.set(cacheKey, payload);
+    res.json(payload);
+  } catch (err: unknown) {
+    res.status(500).json({
+      error: formatGeminiError(err, 'مختصر القدوری کا سبق تیار کرنے میں خرابی پیش آئی۔'),
+    });
   }
 });
 

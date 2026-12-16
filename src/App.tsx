@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AfaalAsmaView } from './components/AfaalAsmaView';
+import { BooksHubView, type SelectedBookId } from './components/BooksHubView';
 import { CommonWordsView } from './components/CommonWordsView';
 import { DictionaryView } from './components/DictionaryView';
 import { QuizView } from './components/QuizView';
@@ -42,6 +43,10 @@ function parseHashRoute(hash: string): ParsedRoute {
   if (clean.startsWith('afaal-asma')) return { view: 'afaal-asma', surahId: 1, ayah: 1 };
   if (clean.startsWith('common')) return { view: 'common', surahId: 1, ayah: 1 };
   if (clean.startsWith('quiz')) return { view: 'quiz', surahId: 1, ayah: 1 };
+  if (clean.startsWith('books') || clean.startsWith('qudoori')) {
+    return { view: 'qudoori', surahId: 1, ayah: 1 };
+  }
+  if (clean.startsWith('mabadi')) return { view: 'mabadi', surahId: 1, ayah: 1 };
   if (clean.startsWith('review')) return { view: 'review', surahId: 1, ayah: 1 };
 
   // Match #/d/1/s1.0 or d/2/s255
@@ -59,6 +64,9 @@ export default function App() {
   const initialRoute = useMemo(() => parseHashRoute(window.location.hash), []);
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
+  const [activeBook, setActiveBook] = useState<SelectedBookId>(
+    initialRoute.view === 'mabadi' ? 'mabadi' : 'qudoori',
+  );
   const [surahId, setSurahId] = useState<number>(initialRoute.surahId);
   const [targetAyah, setTargetAyah] = useState<number>(initialRoute.ayah);
   const [page, setPage] = useState<number>(Math.ceil(initialRoute.ayah / PER_PAGE));
@@ -154,6 +162,11 @@ export default function App() {
     const onHashChange = () => {
       const parsed = parseHashRoute(window.location.hash);
       setActiveView(parsed.view);
+      if (parsed.view === 'mabadi') {
+        setActiveBook('mabadi');
+      } else if (parsed.view === 'qudoori' || parsed.view === 'books') {
+        setActiveBook('qudoori');
+      }
       if (parsed.view === 'dictionary') {
         setSurahId(parsed.surahId);
         setTargetAyah(parsed.ayah);
@@ -212,15 +225,30 @@ export default function App() {
   const navigateView = useCallback(
     (view: AppView) => {
       stopAll();
+      if (view === 'books') {
+        setActiveView(activeBook);
+        window.location.hash = `#/${activeBook}`;
+        return;
+      }
       setActiveView(view);
+      if (view === 'mabadi' || view === 'qudoori') {
+        setActiveBook(view);
+      }
       if (view === 'dictionary') {
         window.location.hash = `#/d/${surahId}/s${targetAyah}.0`;
       } else {
         window.location.hash = `#/${view}`;
       }
     },
-    [stopAll, surahId, targetAyah],
+    [stopAll, surahId, targetAyah, activeBook],
   );
+
+  const handleSelectBook = useCallback((book: SelectedBookId) => {
+    setActiveBook(book);
+    setActiveView(book);
+    window.location.hash = `#/${book}`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const selectSurah = useCallback(
     (nextSurahId: number, ayah = 1) => {
@@ -443,6 +471,19 @@ export default function App() {
               currentSurah={currentSurah}
               versesData={versesData}
               onPlayWord={playWord}
+              onAddWordToReview={handleAddQuizWordToReview}
+            />
+          </div>
+        )}
+
+        {(activeView === 'books' || activeView === 'qudoori' || activeView === 'mabadi') && (
+          <div className="w-full">
+            <BooksHubView
+              activeBook={activeBook}
+              onSelectBook={handleSelectBook}
+              isDark={isDark}
+              onToggleTheme={() => setIsDark((d) => !d)}
+              reviewCards={reviewCards}
               onAddWordToReview={handleAddQuizWordToReview}
             />
           </div>
