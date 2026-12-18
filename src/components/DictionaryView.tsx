@@ -21,8 +21,11 @@ import {
 } from 'lucide-react';
 import { URDU_TRANSLATORS } from '../services/quranApi';
 import { fetchAyahTahqeeq, fetchSurahInsights } from '../services/scholarService';
+import { fetchAyahDars, getCachedAyahDars } from '../services/tafsirService';
+import { useReadAloud } from '../hooks/useReadAloud';
 import type {
   AudioSegment,
+  AyahDarsData,
   AyahTahqeeq,
   LanguageDisplayMode,
   PaginatedVerses,
@@ -31,9 +34,12 @@ import type {
   ReviewCard,
   Surah,
   SurahInsights,
+  UrduTafsirSourceId,
   UrduTranslatorId,
 } from '../types/quran';
+import { AyahDarsPanel } from './AyahDarsPanel';
 import { AyahTahqeeqPanel } from './AyahTahqeeqPanel';
+import { ReadAloudSettingsBar } from './ReadAloudControls';
 import { SurahInsightsPanel } from './SurahInsightsPanel';
 
 interface DictionaryViewProps {
@@ -117,11 +123,29 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
   const [ayahJump, setAyahJump] = useState<string>('');
   const ayahRefs = useRef<Record<number, HTMLElement | null>>({});
 
-  // Surah-level Shan-e-Nuzul, Tashreeh, and Khulasah (optional collapsible provision)
-  const [insightsOpen, setInsightsOpen] = useState<boolean>(false);
+  // Surah-level Shan-e-Nuzul, Tashreeh, and Khulasah (preloaded for all 114 Surahs, open by default)
+  const [insightsOpen, setInsightsOpen] = useState<boolean>(true);
   const [surahInsights, setSurahInsights] = useState<SurahInsights | null>(null);
   const [loadingInsights, setLoadingInsights] = useState<boolean>(false);
   const [insightsError, setInsightsError] = useState<string | null>(null);
+
+  // Per-Ayah authentic Tafsir / Dars (Ibn Kathir Urdu, Bayan-ul-Quran, Ma'arif-ul-Quran)
+  const [tafsirSourceId, setTafsirSourceId] = useState<UrduTafsirSourceId>('160');
+  const [expandedDarsKeys, setExpandedDarsKeys] = useState<string[]>([]);
+  const [darsMap, setDarsMap] = useState<Record<string, AyahDarsData>>({});
+  const [loadingDars, setLoadingDars] = useState<Record<string, boolean>>({});
+  const [darsErrors, setDarsErrors] = useState<Record<string, string>>({});
+
+  // Male-voice Read Aloud for Surah Dars & Ayah Tafsir
+  const readAloud = useReadAloud();
+  const readAloudProp = useMemo(
+    () => ({
+      playingKey: readAloud.playingKey,
+      loadingKey: readAloud.loadingKey,
+      onToggle: readAloud.toggleSpeak,
+    }),
+    [readAloud.playingKey, readAloud.loadingKey, readAloud.toggleSpeak],
+  );
 
   // Nahvi Tarkeeb, Sarfi Tahqeeq & Tashreeh provision toggles
   const [showNahvi, setShowNahvi] = useState<boolean>(false);
@@ -136,11 +160,13 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
   const masteredSet = useMemo(() => new Set(masteredLocations), [masteredLocations]);
   const bookmarkSet = useMemo(() => new Set(bookmarkedVerses), [bookmarkedVerses]);
 
-  // Reset Surah Insights when changing Surah, and fetch if panel is open
+  // Reset Surah Insights when changing Surah, and fetch immediately when open
   useEffect(() => {
     setSurahInsights(null);
     setInsightsError(null);
     setExpandedAyahKeys([]);
+    setExpandedDarsKeys([]);
+    readAloud.stop();
     if (!insightsOpen || !currentSurah) return;
 
     let cancelled = false;
@@ -162,7 +188,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [surahId, currentSurah, insightsOpen]);
+  }, [surahId, currentSurah, insightsOpen, readAloud.stop]);
 
   const handleToggleInsights = () => {
     const nextOpen = !insightsOpen;
@@ -195,6 +221,78 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
         setInsightsError(err instanceof Error ? err.message : 'Failed to load Surah guide');
         setLoadingInsights(false);
       });
+  };
+
+  const loadVerseDars = (verseKey: string, sourceId: UrduTafsirSourceId = tafsirSourceId) => {
+    const cacheKey = `${sourceId}:${verseKey}`;
+    if (darsMap[cacheKey] || loadingDars[cacheKey]) return;
+
+    const cached = getCachedAyahDars(verseKey, sourceId);
+    if (cached) {
+      setDarsMap((prev) => {
+        const next = { ...prev };
+        for (const vk of cached.coveredVerses) next[`${sourceId}:${vk}`] = cached;
+        next[cacheKey] = cached;
+        return next;
+      });
+      return;
+    }
+
+    setLoadingDars((prev) => ({ ...prev, [cacheKey]: true }));
+    setDarsErrors((prev) => {
+      const copy = { ...prev };
+      delete copy[cacheKey];
+      return copy;
+    });
+
+    fetchAyahDars(verseKey, sourceId)
+      .then((data) => {
+        setDarsMap((prev) => {
+          const next = { ...prev };
+          for (const vk of data.coveredVerses) {
+            next[`${sourceId}:${vk}`] = data;
+          }
+          next[cacheKey] = data;
+          return next;
+        });
+        setLoadingDars((prev) => ({ ...prev, [cacheKey]: false }));
+      })
+      .catch((err: unknown) => {
+        setDarsErrors((prev) => ({
+          ...prev,
+          [cacheKey]: err instanceof Error ? err.message : 'Failed to load Ayah Tafsir',
+        }));
+        setLoadingDars((prev) => ({ ...prev, [cacheKey]: false }));
+      });
+  };
+
+  // Auto-open & load Dars / Tafsir for the opening/target Ayah on each page so every Surah shows Dars immediately
+  useEffect(() => {
+    if (loading || !versesData || versesData.verses.length === 0) return;
+    const focusVerse =
+      versesData.verses.find((v) => v.verseNumber === targetAyah) || versesData.verses[0];
+    if (!focusVerse) return;
+    setExpandedDarsKeys((prev) =>
+      prev.includes(focusVerse.verseKey) ? prev : [focusVerse.verseKey, ...prev],
+    );
+    loadVerseDars(focusVerse.verseKey, tafsirSourceId);
+  }, [surahId, page, loading, versesData, targetAyah, tafsirSourceId]);
+
+  const handleToggleAyahDars = (verseKey: string) => {
+    const isOpen = expandedDarsKeys.includes(verseKey);
+    if (isOpen) {
+      setExpandedDarsKeys((prev) => prev.filter((k) => k !== verseKey));
+      return;
+    }
+    setExpandedDarsKeys((prev) => [...prev, verseKey]);
+    loadVerseDars(verseKey, tafsirSourceId);
+  };
+
+  const handleChangeTafsirSource = (nextSourceId: UrduTafsirSourceId) => {
+    setTafsirSourceId(nextSourceId);
+    for (const vk of expandedDarsKeys) {
+      loadVerseDars(vk, nextSourceId);
+    }
   };
 
   const loadVerseTahqeeq = (verse: QuranVerse) => {
@@ -572,10 +670,26 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             )}
 
             <p className="mt-4 text-xs text-stone-500 dark:text-stone-400">
-              Click any Arabic word for pronunciation &amp; meaning, or click Tahqeeq on any Ayah for Nahvi, Sarfi &amp; Tashreeh analysis.
+              Click any Arabic word for pronunciation &amp; meaning, open <strong className="font-semibold text-stone-700 dark:text-stone-200">درسِ آیت · Tafsir</strong> below any Ayah for authentic Ibn Kathir / Ma&apos;arif-ul-Quran commentary, or click <strong className="font-semibold text-stone-700 dark:text-stone-200">Tahqeeq</strong> for Nahvi &amp; Sarfi grammar.
             </p>
 
-            {/* Optional Surah-level Shan-e-Nuzul, Tashreeh & Khulasah provision */}
+            {/* Male-Voice Read Aloud Controls for Surah Dars & Tafsir */}
+            <div className="mt-4">
+              <ReadAloudSettingsBar
+                voice={readAloud.voice}
+                onVoiceChange={readAloud.setVoice}
+                engine={readAloud.engine}
+                onEngineChange={readAloud.setEngine}
+                playbackRate={readAloud.playbackRate}
+                onRateChange={readAloud.setPlaybackRate}
+                playingKey={readAloud.playingKey}
+                onStop={readAloud.stop}
+                notice={readAloud.notice}
+                onDismissNotice={readAloud.clearNotice}
+              />
+            </div>
+
+            {/* Surah-level Shan-e-Nuzul, Tashreeh & Khulasah (preloaded for all 114 Surahs) */}
             <SurahInsightsPanel
               surah={currentSurah}
               languageMode={languageMode}
@@ -585,6 +699,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               loading={loadingInsights}
               error={insightsError}
               onRetry={handleRetryInsights}
+              readAloud={readAloudProp}
             />
           </div>
         )}
@@ -693,6 +808,24 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                             <span>Play Ayah</span>
                           </>
                         )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAyahDars(verse.verseKey)}
+                        aria-expanded={expandedDarsKeys.includes(verse.verseKey)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-urdu text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                          expandedDarsKeys.includes(verse.verseKey)
+                            ? 'border-emerald-800 bg-emerald-900 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-emerald-950'
+                            : 'border-emerald-800/30 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        }`}
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>
+                          {expandedDarsKeys.includes(verse.verseKey)
+                            ? 'تفسیر چھپائیں'
+                            : 'درسِ آیت · Tafsir'}
+                        </span>
                       </button>
 
                       <button
@@ -844,6 +977,24 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         </p>
                       )}
                     </div>
+                  )}
+
+                  {/* Per-Ayah Authentic Tafsir / Dars (Ibn Kathir, Bayan-ul-Quran, Ma'arif-ul-Quran) */}
+                  {expandedDarsKeys.includes(verse.verseKey) && (
+                    <AyahDarsPanel
+                      verseKey={verse.verseKey}
+                      languageMode={languageMode}
+                      tafsirSourceId={tafsirSourceId}
+                      onChangeTafsirSource={handleChangeTafsirSource}
+                      data={darsMap[`${tafsirSourceId}:${verse.verseKey}`]}
+                      loading={Boolean(loadingDars[`${tafsirSourceId}:${verse.verseKey}`])}
+                      error={darsErrors[`${tafsirSourceId}:${verse.verseKey}`]}
+                      onRetry={() => loadVerseDars(verse.verseKey, tafsirSourceId)}
+                      onClose={() =>
+                        setExpandedDarsKeys((prev) => prev.filter((k) => k !== verse.verseKey))
+                      }
+                      readAloud={readAloudProp}
+                    />
                   )}
 
                   {/* Per-Ayah Nahvi Tarkeeb, Sarfi Tahqeeq & Tashreeh Panel */}

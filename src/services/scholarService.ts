@@ -140,6 +140,17 @@ const SEEDED_AYAH_1_1_TAHQEEQ: AyahTahqeeq = {
 insightsMemCache.set(1, SEEDED_SURAH_1_INSIGHTS);
 tahqeeqMemCache.set('1:1', SEEDED_AYAH_1_1_TAHQEEQ);
 
+let allSurahInsightsPromise: Promise<Record<string, SurahInsights>> | null = null;
+
+async function getAllPreloadedSurahInsights(): Promise<Record<string, SurahInsights>> {
+  if (!allSurahInsightsPromise) {
+    allSurahInsightsPromise = import('../data/surahInsightsAll.json')
+      .then((mod) => (mod.default || mod) as Record<string, SurahInsights>)
+      .catch(() => ({}));
+  }
+  return allSurahInsightsPromise;
+}
+
 export async function fetchSurahInsights(surah: Surah): Promise<SurahInsights> {
   const mem = insightsMemCache.get(surah.id);
   if (mem) return mem;
@@ -153,6 +164,14 @@ export async function fetchSurahInsights(surah: Surah): Promise<SurahInsights> {
     }
   } catch {
     // Ignore storage read errors
+  }
+
+  // Instant preloaded study guide for all 114 Surahs (zero API quota wait)
+  const preloadedMap = await getAllPreloadedSurahInsights();
+  const preloaded = preloadedMap[String(surah.id)];
+  if (preloaded && preloaded.shanENuzul?.urdu && preloaded.tashreehMafhoom?.urdu) {
+    insightsMemCache.set(surah.id, preloaded);
+    return preloaded;
   }
 
   const res = await fetch('/api/surah-insights', {

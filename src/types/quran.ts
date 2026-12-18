@@ -151,6 +151,18 @@ export interface AyahTahqeeq {
   };
 }
 
+export type UrduTafsirSourceId = '160' | '159';
+
+export interface AyahDarsData {
+  verseKey: string;
+  coveredVerses: string[];
+  urduSourceId: UrduTafsirSourceId;
+  urduSourceName: string;
+  urduText: string;
+  englishSourceName: string;
+  englishText: string;
+}
+
 export interface MabadiChapter {
   id: string;
   order: string;

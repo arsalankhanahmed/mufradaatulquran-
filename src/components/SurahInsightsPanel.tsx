@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { BookMarked, ChevronDown, ChevronUp, Loader2, RefreshCw } from 'lucide-react';
+import type { ReadAloudLang } from '../hooks/useReadAloud';
 import type { LanguageDisplayMode, Surah, SurahInsights } from '../types/quran';
+import { ReadAloudButton } from './ReadAloudControls';
 
 interface SurahInsightsPanelProps {
   surah: Surah;
@@ -11,6 +13,11 @@ interface SurahInsightsPanelProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  readAloud?: {
+    playingKey: string | null;
+    loadingKey: string | null;
+    onToggle: (params: { key: string; text: string; lang: ReadAloudLang }) => void;
+  };
 }
 
 type InsightsTab = 'all' | 'shan' | 'tashreeh' | 'khulasah';
@@ -24,6 +31,7 @@ export const SurahInsightsPanel: React.FC<SurahInsightsPanelProps> = ({
   loading,
   error,
   onRetry,
+  readAloud,
 }) => {
   const [activeTab, setActiveTab] = useState<InsightsTab>('all');
 
@@ -39,10 +47,10 @@ export const SurahInsightsPanel: React.FC<SurahInsightsPanelProps> = ({
           <BookMarked className="h-4 w-4 shrink-0 text-emerald-800 dark:text-emerald-400" />
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
             <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-              Surah Study Guide: Shan-e-Nuzul, Tashreeh &amp; Khulasah
+              Surah Dars &amp; Study Guide: Shan-e-Nuzul, Tashreeh &amp; Khulasah
             </span>
             <span dir="rtl" className="font-urdu text-sm text-emerald-900 dark:text-emerald-300">
-              شانِ نزول، تشریح و مفہوم اور خلاصہ
+              درسِ سورت: شانِ نزول، تشریح و مفہوم اور خلاصہ
             </span>
           </div>
         </div>
@@ -114,7 +122,7 @@ export const SurahInsightsPanel: React.FC<SurahInsightsPanelProps> = ({
                   <p className="mb-2 text-xs font-semibold text-stone-500 dark:text-stone-400">
                     Central Themes · مرکزی مضامین
                   </p>
-                  <div className="grid gap-2 sm:grid-cols-3">
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     {insights.keyThemes.map((theme, i) => (
                       <div
                         key={i}
@@ -142,21 +150,34 @@ export const SurahInsightsPanel: React.FC<SurahInsightsPanelProps> = ({
               {/* 1. Shan-e-Nuzul */}
               {(activeTab === 'all' || activeTab === 'shan') && (
                 <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                      01. Shan-e-Nuzul (Occasion of Revelation)
-                    </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                        01. Shan-e-Nuzul (Occasion of Revelation)
+                      </h3>
+                      {readAloud && languageMode !== 'english' && insights.shanENuzul.urdu && (
+                        <ReadAloudButton
+                          audioKey={`surah-${surah.id}-shan`}
+                          text={insights.shanENuzul.urdu.slice(0, 2100)}
+                          lang="ur-PK"
+                          label="سنیں"
+                          playingKey={readAloud.playingKey}
+                          loadingKey={readAloud.loadingKey}
+                          onToggle={readAloud.onToggle}
+                        />
+                      )}
+                    </div>
                     <span dir="rtl" className="font-urdu text-base font-semibold text-emerald-900 dark:text-emerald-300">
                       شانِ نزول و پسِ منظر
                     </span>
                   </div>
                   {languageMode !== 'urdu' && (
-                    <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-stone-700 dark:text-stone-300">
                       {insights.shanENuzul.english}
                     </p>
                   )}
                   {languageMode !== 'english' && (
-                    <p dir="rtl" className="font-urdu text-base leading-loose text-stone-800 dark:text-stone-200">
+                    <p dir="rtl" className="font-urdu whitespace-pre-line text-base leading-loose text-stone-800 dark:text-stone-200">
                       {insights.shanENuzul.urdu}
                     </p>
                   )}
@@ -172,21 +193,34 @@ export const SurahInsightsPanel: React.FC<SurahInsightsPanelProps> = ({
                       : ''
                   }`}
                 >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                      02. Tashreeh &amp; Mafhoom (Commentary &amp; Meaning)
-                    </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                        02. Tashreeh &amp; Mafhoom (Commentary &amp; Meaning)
+                      </h3>
+                      {readAloud && languageMode !== 'english' && insights.tashreehMafhoom.urdu && (
+                        <ReadAloudButton
+                          audioKey={`surah-${surah.id}-tashreeh`}
+                          text={insights.tashreehMafhoom.urdu.slice(0, 2100)}
+                          lang="ur-PK"
+                          label="سنیں"
+                          playingKey={readAloud.playingKey}
+                          loadingKey={readAloud.loadingKey}
+                          onToggle={readAloud.onToggle}
+                        />
+                      )}
+                    </div>
                     <span dir="rtl" className="font-urdu text-base font-semibold text-emerald-900 dark:text-emerald-300">
                       تشریح و مفہوم
                     </span>
                   </div>
                   {languageMode !== 'urdu' && (
-                    <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-stone-700 dark:text-stone-300">
                       {insights.tashreehMafhoom.english}
                     </p>
                   )}
                   {languageMode !== 'english' && (
-                    <p dir="rtl" className="font-urdu text-base leading-loose text-stone-800 dark:text-stone-200">
+                    <p dir="rtl" className="font-urdu whitespace-pre-line text-base leading-loose text-stone-800 dark:text-stone-200">
                       {insights.tashreehMafhoom.urdu}
                     </p>
                   )}
@@ -202,21 +236,34 @@ export const SurahInsightsPanel: React.FC<SurahInsightsPanelProps> = ({
                       : ''
                   }`}
                 >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                      03. Khulasah &amp; Conclusion (Takeaway)
-                    </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                        03. Khulasah &amp; Conclusion (Takeaway)
+                      </h3>
+                      {readAloud && languageMode !== 'english' && insights.khulasahConclusion.urdu && (
+                        <ReadAloudButton
+                          audioKey={`surah-${surah.id}-khulasah`}
+                          text={insights.khulasahConclusion.urdu.slice(0, 2100)}
+                          lang="ur-PK"
+                          label="سنیں"
+                          playingKey={readAloud.playingKey}
+                          loadingKey={readAloud.loadingKey}
+                          onToggle={readAloud.onToggle}
+                        />
+                      )}
+                    </div>
                     <span dir="rtl" className="font-urdu text-base font-semibold text-emerald-900 dark:text-emerald-300">
                       خلاصہ و نتیجہ
                     </span>
                   </div>
                   {languageMode !== 'urdu' && (
-                    <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-stone-700 dark:text-stone-300">
                       {insights.khulasahConclusion.english}
                     </p>
                   )}
                   {languageMode !== 'english' && (
-                    <p dir="rtl" className="font-urdu text-base leading-loose text-stone-800 dark:text-stone-200">
+                    <p dir="rtl" className="font-urdu whitespace-pre-line text-base leading-loose text-stone-800 dark:text-stone-200">
                       {insights.khulasahConclusion.urdu}
                     </p>
                   )}
