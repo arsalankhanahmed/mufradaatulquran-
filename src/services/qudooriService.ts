@@ -2,11 +2,38 @@ import fullMatnRaw from '../data/qudooriFullMatn.json';
 import { SEEDED_QUDOORI_LESSONS } from '../data/qudooriSeedLesson';
 import type { QudooriBab, QudooriKitab, QudooriLesson, QudooriMatnParagraph } from '../types/quran';
 
-const STORAGE_KEY = 'mufradaat_qudoori_lessons_v3';
+const STORAGE_KEY = 'mufradaat_qudoori_lessons_v4';
+const V3_STORAGE_KEY = 'mufradaat_qudoori_lessons_v3';
 const V2_STORAGE_KEY = 'mufradaat_qudoori_lessons_v2';
 const LEGACY_STORAGE_KEY = 'mufradaat_qudoori_lessons_v1';
 
 const FULL_MATN_MAP = fullMatnRaw as Record<string, QudooriMatnParagraph[]>;
+
+const KITAB_CHUNK_LOADERS = import.meta.glob('../data/qudooriLessons/*.json') as Record<
+  string,
+  () => Promise<{ default: Record<string, QudooriLesson[]> }>
+>;
+
+const loadedKitabCache = new Map<string, Record<string, QudooriLesson[]>>();
+
+export function hasPreloadedKitabChunk(kitabId: string): boolean {
+  return `../data/qudooriLessons/${kitabId}.json` in KITAB_CHUNK_LOADERS;
+}
+
+export async function loadKitabLessons(
+  kitabId: string,
+): Promise<Record<string, QudooriLesson[]>> {
+  const cached = loadedKitabCache.get(kitabId);
+  if (cached) return cached;
+
+  const loader = KITAB_CHUNK_LOADERS[`../data/qudooriLessons/${kitabId}.json`];
+  if (!loader) return {};
+
+  const mod = await loader();
+  const data = (mod?.default || {}) as Record<string, QudooriLesson[]>;
+  loadedKitabCache.set(kitabId, data);
+  return data;
+}
 
 export function getQudooriScopeKey(kitabId: string, babId: string | null): string {
   return babId ? `${kitabId}::${babId}` : kitabId;
@@ -46,7 +73,10 @@ export function findLessonForParagraph(
   for (const lesson of lessons) {
     if (lesson.paragraphIndex !== undefined) continue;
     const lessonNorm = normalizeArabicForMatch(lesson.arabicText);
-    if (lessonNorm.includes(head) || (targetNorm.length >= 20 && lessonNorm.startsWith(targetNorm.slice(0, 28)))) {
+    if (
+      lessonNorm.includes(head) ||
+      (targetNorm.length >= 20 && lessonNorm.startsWith(targetNorm.slice(0, 28)))
+    ) {
       return lesson;
     }
   }
@@ -55,6 +85,30 @@ export function findLessonForParagraph(
 
 function isCustomLesson(lesson: QudooriLesson): boolean {
   return typeof lesson?.id === 'string' && !lesson.id.startsWith('seed-');
+}
+
+export function mergeScopeLessonsWithSeed(
+  existingLessons: QudooriLesson[],
+  chunkLessons: QudooriLesson[],
+): QudooriLesson[] {
+  const custom = existingLessons.filter(isCustomLesson);
+  const byIdx = new Map<number, QudooriLesson>();
+  for (const item of chunkLessons) {
+    if (item.paragraphIndex !== undefined) {
+      byIdx.set(item.paragraphIndex, item);
+    }
+  }
+  // Custom user-regenerated lessons override seeded ones for the same paragraphIndex
+  for (const item of custom) {
+    if (item.paragraphIndex !== undefined) {
+      byIdx.set(item.paragraphIndex, item);
+    }
+  }
+  const orderedSeeded = Array.from(byIdx.values()).sort(
+    (a, b) => (a.paragraphIndex ?? 0) - (b.paragraphIndex ?? 0),
+  );
+  const unindexedCustom = custom.filter((c) => c.paragraphIndex === undefined);
+  return [...unindexedCustom, ...orderedSeeded];
 }
 
 function mergeWithSeededLessons(
@@ -98,17 +152,26 @@ function readJsonMap(key: string): Record<string, QudooriLesson[]> | null {
 }
 
 export function loadQudooriLessons(): Record<string, QudooriLesson[]> {
-  const v3Map = readJsonMap(STORAGE_KEY);
+  const v4Map = readJsonMap(STORAGE_KEY);
+  const v3Map = readJsonMap(V3_STORAGE_KEY);
   const v2Map = readJsonMap(V2_STORAGE_KEY);
   const v1Map = readJsonMap(LEGACY_STORAGE_KEY);
-  const merged = mergeWithSeededLessons([v3Map, v2Map, v1Map]);
+  const merged = mergeWithSeededLessons([v4Map, v3Map, v2Map, v1Map]);
   saveQudooriLessons(merged);
   return merged;
 }
 
 export function saveQudooriLessons(map: Record<string, QudooriLesson[]>): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    // Only persist custom lessons & Buyu-sized maps safely without blowing 5MB localStorage quota
+    const customOnly: Record<string, QudooriLesson[]> = {};
+    for (const [scopeKey, lessons] of Object.entries(map)) {
+      const custom = lessons.filter(isCustomLesson);
+      if (custom.length > 0) {
+        customOnly[scopeKey] = custom;
+      }
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(customOnly));
   } catch {
     // Ignore storage quota errors
   }

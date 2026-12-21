@@ -265,12 +265,49 @@ export const QudooriLessonBody: React.FC<QudooriLessonBodyProps> = ({
         </div>
       </section>
 
-      {/* PART 5: خلاصہ اور اہم نکات */}
+      {/* PART 5: مرکزی خیال (Central Idea) */}
+      <section className="mt-8 space-y-3 border-t border-stone-200/70 pt-7 dark:border-emerald-900/50">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+              05. Central Idea (Markazi Khayal)
+            </h2>
+            {readAloud && (lesson.centralIdeaUrdu || lesson.commentary.overviewUrdu) && (
+              <ReadAloudButton
+                audioKey={`qudoori-lesson-${lesson.id}-idea`}
+                text={lesson.centralIdeaUrdu || lesson.commentary.overviewUrdu}
+                lang="ur-PK"
+                label="مرکزی خیال سنیں"
+                playingKey={readAloud.playingKey}
+                loadingKey={readAloud.loadingKey}
+                onToggle={readAloud.onToggle}
+              />
+            )}
+          </div>
+          <span
+            dir="rtl"
+            className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300"
+          >
+            مرکزی خیال
+          </span>
+        </div>
+
+        <div
+          className="rounded-xl border border-stone-200/90 bg-white p-5 sm:p-6 dark:border-emerald-900/60 dark:bg-[#11241C]"
+          dir="rtl"
+        >
+          <p className="font-urdu text-base sm:text-[17px] leading-loose text-stone-900 dark:text-stone-100">
+            {lesson.centralIdeaUrdu || lesson.commentary.overviewUrdu}
+          </p>
+        </div>
+      </section>
+
+      {/* PART 6: خلاصہ اور نتیجہ */}
       <section className="mt-8 space-y-4 border-t border-stone-200/70 pt-7 dark:border-emerald-900/50">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-              05. Summary &amp; Key Takeaways
+              06. Summary &amp; Conclusion (Khulasa / Natija)
             </h2>
             {readAloud && summaryText && (
               <ReadAloudButton
@@ -288,7 +325,7 @@ export const QudooriLessonBody: React.FC<QudooriLessonBodyProps> = ({
             dir="rtl"
             className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300"
           >
-            خلاصہ اور اہم نکات
+            خلاصہ اور نتیجہ
           </span>
         </div>
 

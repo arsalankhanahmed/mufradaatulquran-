@@ -46,6 +46,8 @@ function parseHashRoute(hash: string): ParsedRoute {
   if (clean.startsWith('books') || clean.startsWith('qudoori')) {
     return { view: 'qudoori', surahId: 1, ayah: 1 };
   }
+  if (clean.startsWith('shashi')) return { view: 'shashi', surahId: 1, ayah: 1 };
+  if (clean.startsWith('kafiyah')) return { view: 'kafiyah', surahId: 1, ayah: 1 };
   if (clean.startsWith('mabadi')) return { view: 'mabadi', surahId: 1, ayah: 1 };
   if (clean.startsWith('review')) return { view: 'review', surahId: 1, ayah: 1 };
 
@@ -65,7 +67,13 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
   const [activeBook, setActiveBook] = useState<SelectedBookId>(
-    initialRoute.view === 'mabadi' ? 'mabadi' : 'qudoori',
+    initialRoute.view === 'mabadi'
+      ? 'mabadi'
+      : initialRoute.view === 'shashi'
+        ? 'shashi'
+        : initialRoute.view === 'kafiyah'
+          ? 'kafiyah'
+          : 'qudoori',
   );
   const [surahId, setSurahId] = useState<number>(initialRoute.surahId);
   const [targetAyah, setTargetAyah] = useState<number>(initialRoute.ayah);
@@ -164,6 +172,10 @@ export default function App() {
       setActiveView(parsed.view);
       if (parsed.view === 'mabadi') {
         setActiveBook('mabadi');
+      } else if (parsed.view === 'shashi') {
+        setActiveBook('shashi');
+      } else if (parsed.view === 'kafiyah') {
+        setActiveBook('kafiyah');
       } else if (parsed.view === 'qudoori' || parsed.view === 'books') {
         setActiveBook('qudoori');
       }
@@ -231,7 +243,7 @@ export default function App() {
         return;
       }
       setActiveView(view);
-      if (view === 'mabadi' || view === 'qudoori') {
+      if (view === 'mabadi' || view === 'qudoori' || view === 'shashi' || view === 'kafiyah') {
         setActiveBook(view);
       }
       if (view === 'dictionary') {
@@ -476,7 +488,11 @@ export default function App() {
           </div>
         )}
 
-        {(activeView === 'books' || activeView === 'qudoori' || activeView === 'mabadi') && (
+        {(activeView === 'books' ||
+          activeView === 'qudoori' ||
+          activeView === 'mabadi' ||
+          activeView === 'shashi' ||
+          activeView === 'kafiyah') && (
           <div className="w-full">
             <BooksHubView
               activeBook={activeBook}
@@ -506,7 +522,7 @@ export default function App() {
       </main>
 
       <footer className="no-print border-t border-stone-200/80 bg-[#FAF9F6] px-4 py-5 text-center text-xs text-stone-500 dark:border-emerald-900/50 dark:bg-[#0B1913] dark:text-stone-400">
-        Mufradaat Al Quran · Word-by-word Quranic vocabulary in Arabic, English &amp; Urdu · Progress saved locally
+        Hidayah · Word-by-word Quranic vocabulary, Mabadi al-Usul &amp; Mukhtasar al-Qudoori · Progress saved locally
       </footer>
     </div>
   );

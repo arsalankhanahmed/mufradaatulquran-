@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AppView } from '../types/quran';
+import { HidayahLogo } from './HidayahLogo';
 
 interface TopBarProps {
   activeView: AppView;
@@ -26,9 +27,10 @@ export const TopBar: React.FC<TopBarProps> = ({ activeView, onNavigate, dueRevie
             e.preventDefault();
             onNavigate('dictionary');
           }}
-          className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-sm"
+          className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-sm"
         >
-          Mufradaat Al Quran
+          <HidayahLogo className="h-7 w-7 shrink-0" />
+          <span>Hidayah</span>
         </a>
 
         {/* Zone 2: Clean single-line text navigation links */}
@@ -36,7 +38,11 @@ export const TopBar: React.FC<TopBarProps> = ({ activeView, onNavigate, dueRevie
           {NAV_ITEMS.map((item) => {
             const isActive =
               activeView === item.id ||
-              (item.id === 'books' && (activeView === 'qudoori' || activeView === 'mabadi'));
+              (item.id === 'books' &&
+                (activeView === 'qudoori' ||
+                  activeView === 'mabadi' ||
+                  activeView === 'shashi' ||
+                  activeView === 'kafiyah'));
             return (
               <button
                 key={item.id}
@@ -80,7 +86,11 @@ export const TopBar: React.FC<TopBarProps> = ({ activeView, onNavigate, dueRevie
         {NAV_ITEMS.map((item) => {
           const isActive =
             activeView === item.id ||
-            (item.id === 'books' && (activeView === 'qudoori' || activeView === 'mabadi'));
+            (item.id === 'books' &&
+              (activeView === 'qudoori' ||
+                activeView === 'mabadi' ||
+                activeView === 'shashi' ||
+                activeView === 'kafiyah'));
           return (
             <button
               key={item.id}

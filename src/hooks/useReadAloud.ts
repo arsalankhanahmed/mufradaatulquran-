@@ -15,7 +15,7 @@ export const MALE_VOICE_OPTIONS: Array<{
 ];
 
 const VOICE_KEY = 'mufradaat_tts_voice';
-const ENGINE_KEY = 'mufradaat_tts_engine';
+const ENGINE_KEY = 'mufradaat_tts_engine_v2';
 const RATE_KEY = 'mufradaat_tts_rate';
 
 const FEMALE_NAME_HINTS = [
@@ -200,7 +200,7 @@ export function useReadAloud() {
     } catch {
       // Ignore storage error
     }
-    return 'ai';
+    return 'browser';
   });
 
   const [playbackRate, setPlaybackRateState] = useState<number>(() => {

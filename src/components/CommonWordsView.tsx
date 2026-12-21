@@ -75,7 +75,7 @@ export const CommonWordsView: React.FC<CommonWordsViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'mufradaat-common-quran-words.csv';
+    a.download = 'hidayah-common-quran-words.csv';
     a.click();
     URL.revokeObjectURL(url);
   };

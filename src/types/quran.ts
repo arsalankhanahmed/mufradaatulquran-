@@ -1,4 +1,14 @@
-export type AppView = 'dictionary' | 'afaal-asma' | 'common' | 'quiz' | 'books' | 'mabadi' | 'qudoori' | 'review';
+export type AppView =
+  | 'dictionary'
+  | 'afaal-asma'
+  | 'common'
+  | 'quiz'
+  | 'books'
+  | 'mabadi'
+  | 'qudoori'
+  | 'shashi'
+  | 'kafiyah'
+  | 'review';
 
 export type LanguageDisplayMode = 'both' | 'urdu' | 'english';
 
@@ -261,6 +271,17 @@ export interface QudooriMatnParagraph {
   pageEnd: number;
 }
 
+export interface QudooriChapterSummary {
+  scopeKey: string;
+  titleArabic: string;
+  titleUrdu: string;
+  overviewUrdu: string;
+  centralThemeUrdu: string;
+  mandatoryRulesUrdu: string[];
+  coreConceptsUrdu: string[];
+  essentialTakeawaysUrdu: string[];
+}
+
 export interface QudooriLesson {
   id: string;
   kitabId: string;
@@ -280,6 +301,7 @@ export interface QudooriLesson {
     sharaetUrdu: string[];
     dalailUrdu: string[];
   };
+  centralIdeaUrdu?: string;
   summary: {
     khulasaUrdu: string;
     keyPointsUrdu: string[];
@@ -294,4 +316,81 @@ export interface QudooriLesson {
   };
 }
 
+export interface ShashiPracticalExample {
+  titleUrdu: string;
+  classicalExampleUrdu: string;
+  modernExampleUrdu: string;
+}
 
+export interface ShashiSessionLesson {
+  id: string;
+  order: string;
+  sectionArabic: string;
+  sectionUrdu: string;
+  titleArabic: string;
+  titleUrdu: string;
+  topSummary: {
+    overviewUrdu: string;
+    keyRulesUrdu: string[];
+    takeawaysUrdu: string[];
+  };
+  arabicText: string;
+  words: MabadiWordItem[];
+  lineByLineTranslation: QudooriLineItem[];
+  tashreehUrdu: string;
+  referenceNoteUrdu: string;
+  centralIdeaUrdu: string;
+  practicalExamples: ShashiPracticalExample[];
+  conclusionUrdu: string;
+  nahviTarkeeb: {
+    sentenceTypeUrdu: string;
+    summaryUrdu: string;
+    breakdown: MabadiNahviItem[];
+  };
+  sarfiTahqeeq: {
+    words: MabadiSarfiItem[];
+  };
+}
+
+export interface KafiyahPracticalExample {
+  titleUrdu: string;
+  classicalExampleUrdu: string;
+  modernExampleUrdu: string;
+  tarkeebStepsUrdu: string;
+}
+
+export interface KafiyahLesson {
+  id: string;
+  order: string;
+  sectionId: string;
+  sectionArabic: string;
+  sectionUrdu: string;
+  titleArabic: string;
+  titleUrdu: string;
+  topSummary: {
+    overviewUrdu: string;
+    centralRuleUrdu: string;
+    keyRulesUrdu: string[];
+    takeawaysUrdu: string[];
+  };
+  arabicText: string;
+  words: MabadiWordItem[];
+  lineByLineTranslation: QudooriLineItem[];
+  referenceNoteUrdu: string;
+  tashreehUrdu: string;
+  conditionsUrdu: string[];
+  reasoningUrdu: string;
+  exceptionsUrdu: string[];
+  centralIdeaUrdu: string;
+  practicalExamples: KafiyahPracticalExample[];
+  conclusionUrdu: string;
+  examTrapsUrdu: string[];
+  nahviTarkeeb: {
+    sentenceTypeUrdu: string;
+    summaryUrdu: string;
+    breakdown: MabadiNahviItem[];
+  };
+  sarfiTahqeeq: {
+    words: MabadiSarfiItem[];
+  };
+}

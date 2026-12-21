@@ -1,10 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
+  ChevronUp,
   Download,
+  Eye,
+  EyeOff,
   FileText,
   GitBranch,
   Layers,
@@ -21,12 +24,16 @@ import {
   X,
 } from 'lucide-react';
 import { QUDOORI_CATEGORIES, QUDOORI_CURRICULUM } from '../data/qudooriCurriculum';
+import { getChapterSummaryForScope } from '../data/qudooriChapterSummaries';
 import {
   findLessonForParagraph,
   generateQudooriLesson,
   getFullMatnForScope,
   getQudooriScopeKey,
+  hasPreloadedKitabChunk,
+  loadKitabLessons,
   loadQudooriLessons,
+  mergeScopeLessonsWithSeed,
   normalizeArabicForMatch,
   saveQudooriLessons,
 } from '../services/qudooriService';
@@ -85,6 +92,15 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
 
   const [showNahvi, setShowNahvi] = useState(false);
   const [showSarfi, setShowSarfi] = useState(false);
+  const [showChapterSummary, setShowChapterSummary] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('hidayah_qudoori_show_chapter_summary');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [loadingKitabChunk, setLoadingKitabChunk] = useState(false);
   const [viewMode, setViewMode] = useState<'full-matn' | 'lessons'>('full-matn');
   const [matnSearch, setMatnSearch] = useState('');
   const [generatingParaIdx, setGeneratingParaIdx] = useState<number | null>(null);
@@ -95,6 +111,14 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
     customArabic?: string;
     paragraphIndex?: number;
   } | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('hidayah_qudoori_show_chapter_summary', String(showChapterSummary));
+    } catch {
+      // ignore
+    }
+  }, [showChapterSummary]);
 
   const readAloud = useReadAloud();
   const readAloudProp = useMemo(
@@ -134,6 +158,37 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
     [currentKitab.id, currentBab],
   );
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!hasPreloadedKitabChunk(currentKitab.id)) {
+      setLoadingKitabChunk(false);
+      return;
+    }
+    setLoadingKitabChunk(true);
+    loadKitabLessons(currentKitab.id)
+      .then((chunkMap) => {
+        if (cancelled || !chunkMap || Object.keys(chunkMap).length === 0) return;
+        setLessonsByScope((prev) => {
+          const next = { ...prev };
+          for (const [k, chunkList] of Object.entries(chunkMap)) {
+            next[k] = mergeScopeLessonsWithSeed(prev[k] || [], chunkList);
+          }
+          return next;
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingKitabChunk(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentKitab.id]);
+
+  const chapterSummary = useMemo(
+    () => getChapterSummaryForScope(scopeKey),
+    [scopeKey],
+  );
+
   const activeLessons = useMemo(
     () => lessonsByScope[scopeKey] || [],
     [lessonsByScope, scopeKey],
@@ -164,6 +219,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
   const coverageByScope = useMemo(() => {
     const map: Record<string, { total: number; matched: number; saved: number }> = {};
     for (const kitab of QUDOORI_CURRICULUM) {
+      const hasChunk = hasPreloadedKitabChunk(kitab.id);
       const rootKey = getQudooriScopeKey(kitab.id, null);
       const rootMatn = getFullMatnForScope(rootKey);
       const rootLessons = lessonsByScope[rootKey] || [];
@@ -171,7 +227,14 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
       for (let i = 0; i < rootMatn.length; i++) {
         if (findLessonForParagraph(rootLessons, rootMatn[i], i + 1)) rootMatched++;
       }
-      map[rootKey] = { total: rootMatn.length, matched: rootMatched, saved: rootLessons.length };
+      if (hasChunk && rootMatched < rootMatn.length && !rootLessons.some((l) => l.paragraphIndex !== undefined)) {
+        rootMatched = rootMatn.length;
+      }
+      map[rootKey] = {
+        total: rootMatn.length,
+        matched: rootMatched,
+        saved: Math.max(rootLessons.length, rootMatched),
+      };
 
       for (const bab of kitab.subChapters) {
         const babKey = getQudooriScopeKey(kitab.id, bab.id);
@@ -181,7 +244,14 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
         for (let i = 0; i < babMatn.length; i++) {
           if (findLessonForParagraph(babLessons, babMatn[i], i + 1)) babMatched++;
         }
-        map[babKey] = { total: babMatn.length, matched: babMatched, saved: babLessons.length };
+        if (hasChunk && babMatched < babMatn.length && !babLessons.some((l) => l.paragraphIndex !== undefined)) {
+          babMatched = babMatn.length;
+        }
+        map[babKey] = {
+          total: babMatn.length,
+          matched: babMatched,
+          saved: Math.max(babLessons.length, babMatched),
+        };
       }
     }
     return map;
@@ -660,8 +730,27 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                 <Printer className="h-3.5 w-3.5" />
               </button>
 
-              {/* Nahvi Tarkeeb, Sarfi Tahqeeq & Day/Night Mode Group */}
-              <div className="flex items-center gap-1.5 border-l border-stone-200 pl-2 dark:border-emerald-900/70">
+              {/* Chapter Summary, Nahvi Tarkeeb, Sarfi Tahqeeq & Day/Night Mode Group */}
+              <div className="flex flex-wrap items-center gap-1.5 border-l border-stone-200 pl-2 dark:border-emerald-900/70">
+                <button
+                  type="button"
+                  onClick={() => setShowChapterSummary((v) => !v)}
+                  aria-pressed={showChapterSummary}
+                  title="مجموعی خلاصہِ باب دکھائیں یا چھپائیں"
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    showChapterSummary
+                      ? 'border-emerald-800 bg-emerald-900 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-emerald-950'
+                      : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-emerald-900/70 dark:bg-[#152D23] dark:text-stone-200'
+                  }`}
+                >
+                  {showChapterSummary ? (
+                    <Eye className="h-3.5 w-3.5" />
+                  ) : (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  )}
+                  <span className="font-urdu">خلاصہِ باب</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setShowNahvi((v) => !v)}
@@ -839,6 +928,136 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
               onDismissNotice={readAloud.clearNotice}
             />
           </div>
+
+          {/* Chapter-Level Summary / Overview with Show / Hide Layout Toggle */}
+          {chapterSummary && (
+            <section
+              aria-label="Chapter Summary and Mandatory Rules"
+              className="mb-8 rounded-xl border border-stone-200/90 bg-white dark:border-emerald-900/60 dark:bg-[#11241C]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="text-left">
+                    <h2 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                      Chapter Overview &amp; Mandatory Rules
+                    </h2>
+                    <p
+                      dir="rtl"
+                      className="font-urdu text-base font-bold text-emerald-900 dark:text-emerald-300"
+                    >
+                      {chapterSummary.titleUrdu}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="no-print flex flex-wrap items-center gap-2">
+                  {showChapterSummary && (
+                    <ReadAloudButton
+                      audioKey={`qudoori-chapter-summary-${scopeKey}`}
+                      text={[
+                        chapterSummary.overviewUrdu,
+                        chapterSummary.centralThemeUrdu,
+                        ...chapterSummary.mandatoryRulesUrdu,
+                        ...chapterSummary.essentialTakeawaysUrdu,
+                      ].join(' ۔ ')}
+                      lang="ur-PK"
+                      label="خلاصہ سنیں"
+                      playingKey={readAloud.playingKey}
+                      loadingKey={readAloud.loadingKey}
+                      onToggle={readAloud.toggleSpeak}
+                      size="sm"
+                      title="اس باب کا مجموعی خلاصہ مردانہ آواز میں سنیں"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowChapterSummary((v) => !v)}
+                    aria-expanded={showChapterSummary}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF9F6] px-3 py-1.5 font-urdu text-xs font-semibold text-stone-700 transition-colors hover:border-emerald-700/50 hover:text-emerald-900 dark:border-emerald-900/70 dark:bg-[#0E2018] dark:text-stone-200 dark:hover:text-emerald-300 whitespace-nowrap shrink-0"
+                  >
+                    {showChapterSummary ? (
+                      <>
+                        <ChevronUp className="h-3.5 w-3.5" />
+                        <span>خلاصہ چھپائیں</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="h-3.5 w-3.5" />
+                        <span>خلاصہ دکھائیں</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {showChapterSummary && (
+                <div
+                  dir="rtl"
+                  className="space-y-6 border-t border-stone-200/70 px-5 py-5 sm:px-6 sm:py-6 dark:border-emerald-900/50"
+                >
+                  <div className="space-y-2">
+                    <h3 className="font-urdu text-xs font-bold text-stone-500 dark:text-stone-400">
+                      مجموعی تعارف اور دائرۂ کار
+                    </h3>
+                    <p className="font-urdu text-base leading-loose text-stone-800 dark:text-stone-200">
+                      {chapterSummary.overviewUrdu}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-stone-200/80 bg-[#FAF9F6] p-4 sm:p-5 dark:border-emerald-900/50 dark:bg-[#0B1913]">
+                    <h3 className="font-urdu text-xs font-bold text-emerald-900 dark:text-emerald-300">
+                      مرکزی خیال (اس باب کی بنیادی روح)
+                    </h3>
+                    <p className="font-urdu mt-1.5 text-sm sm:text-base leading-loose text-stone-900 dark:text-stone-100">
+                      {chapterSummary.centralThemeUrdu}
+                    </p>
+                  </div>
+
+                  <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-3">
+                    <div className="space-y-2.5 border-t border-stone-200/70 pt-4 lg:border-t-0 lg:pt-0 dark:border-emerald-900/50">
+                      <h3 className="font-urdu text-sm font-bold text-emerald-900 dark:text-emerald-300">
+                        لازمی قواعد و شرائط
+                      </h3>
+                      <ul className="list-disc space-y-2 pr-4 font-urdu text-sm leading-loose text-stone-800 dark:text-stone-200">
+                        {chapterSummary.mandatoryRulesUrdu.map((rule, idx) => (
+                          <li key={idx}>{rule}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="space-y-2.5 border-t border-stone-200/70 pt-4 lg:border-t-0 lg:border-r lg:pr-5 lg:pt-0 dark:border-emerald-900/50">
+                      <h3 className="font-urdu text-sm font-bold text-emerald-900 dark:text-emerald-300">
+                        اہم فقہی تصورات و اصطلاحات
+                      </h3>
+                      <ul className="list-disc space-y-2 pr-4 font-urdu text-sm leading-loose text-stone-800 dark:text-stone-200">
+                        {chapterSummary.coreConceptsUrdu.map((concept, idx) => (
+                          <li key={idx}>{concept}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="space-y-2.5 border-t border-stone-200/70 pt-4 lg:border-t-0 lg:border-r lg:pr-5 lg:pt-0 dark:border-emerald-900/50">
+                      <h3 className="font-urdu text-sm font-bold text-emerald-900 dark:text-emerald-300">
+                        امتحانی نکات اور عملی نتیجہ
+                      </h3>
+                      <ul className="list-disc space-y-2 pr-4 font-urdu text-sm leading-loose text-stone-800 dark:text-stone-200">
+                        {chapterSummary.essentialTakeawaysUrdu.map((pt, idx) => (
+                          <li key={idx}>{pt}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {loadingKitabChunk && (
+            <div className="mb-6 flex items-center justify-center gap-2 rounded-xl border border-stone-200/90 bg-white px-4 py-3 text-xs text-stone-600 dark:border-emerald-900/60 dark:bg-[#11241C] dark:text-stone-300">
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-800 dark:text-emerald-400" />
+              <span className="font-urdu">اس کتاب کے تمام مکمل اسباق لوڈ ہو رہے ہیں...</span>
+            </div>
+          )}
 
           {/* Optional Custom Arabic Matn Paste Box */}
           {showCustomPaste && (
@@ -1039,7 +1258,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                           <div className="no-print flex flex-wrap items-center gap-2">
                             <ReadAloudButton
                               audioKey={`qudoori-para-${scopeKey}-${paragraphIndex}`}
-                              text={para.text}
+                              text={lesson ? lesson.arabicText : para.text}
                               lang="ar-SA"
                               label="سنیں"
                               playingKey={readAloud.playingKey}
@@ -1064,7 +1283,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                                 }`}
                               >
                                 <BookOpen className="h-3.5 w-3.5" />
-                                <span>{isExpanded ? 'درس چھپائیں' : 'مکمل 5 حصوں کا درس دیکھیں'}</span>
+                                <span>{isExpanded ? 'درس چھپائیں' : 'مکمل درس دیکھیں'}</span>
                               </button>
                             ) : (
                               <button
@@ -1089,17 +1308,17 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                           </div>
                         </div>
 
-                        {/* Verbatim Unabridged Paragraph */}
+                        {/* Verbatim Unabridged Paragraph (With Full Diacritics when lesson available) */}
                         <div className="p-5 sm:p-6">
                           <p
                             dir="rtl"
                             className="font-arabic text-2xl sm:text-[26px] leading-[2.15] text-stone-950 dark:text-stone-50"
                           >
-                            {para.text}
+                            {lesson ? lesson.arabicText : para.text}
                           </p>
                         </div>
 
-                        {/* Inline Full 5-Part Lesson */}
+                        {/* Inline Full Lesson */}
                         {lesson && isExpanded && (
                           <div className="border-t border-stone-200/80 bg-[#FAF9F6] p-5 sm:p-6 dark:border-emerald-900/60 dark:bg-[#0B1913]">
                             <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-2">
@@ -1107,7 +1326,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                                 dir="rtl"
                                 className="font-urdu text-xs font-semibold text-emerald-900 dark:text-emerald-300"
                               >
-                                فقرہ {paragraphIndex} کا مکمل 5 حصوں پر مشتمل درس ({lesson.words.length} کلمات)
+                                فقرہ {paragraphIndex} کا مکمل مفصل درس ({lesson.words.length} کلمات)
                               </span>
                               <div className="flex items-center gap-2">
                                 <button

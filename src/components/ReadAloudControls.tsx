@@ -101,48 +101,9 @@ export const ReadAloudSettingsBar: React.FC<ReadAloudSettingsBarProps> = ({
             <span>آواز (مردانہ):</span>
           </span>
 
-          <div className="inline-flex rounded-lg border border-stone-200 bg-white p-0.5 dark:border-emerald-900/70 dark:bg-[#11241C]">
-            <button
-              type="button"
-              onClick={() => onEngineChange('ai')}
-              className={`rounded-md px-2 py-0.5 font-urdu text-[11px] font-medium transition-colors whitespace-nowrap ${
-                engine === 'ai'
-                  ? 'bg-emerald-900 text-white dark:bg-emerald-500 dark:text-emerald-950'
-                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-300'
-              }`}
-            >
-              قدرتی آواز
-            </button>
-            <button
-              type="button"
-              onClick={() => onEngineChange('browser')}
-              className={`rounded-md px-2 py-0.5 font-urdu text-[11px] font-medium transition-colors whitespace-nowrap ${
-                engine === 'browser'
-                  ? 'bg-emerald-900 text-white dark:bg-emerald-500 dark:text-emerald-950'
-                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-300'
-              }`}
-            >
-              فوری (مفت)
-            </button>
-          </div>
-
-          {engine === 'ai' && (
-            <label className="inline-flex items-center gap-1.5 font-urdu text-[11px] text-stone-600 dark:text-stone-300">
-              <span className="hidden sm:inline">قاری:</span>
-              <select
-                value={voice}
-                onChange={(e) => onVoiceChange(e.target.value as MaleVoiceId)}
-                aria-label="Select male voice"
-                className="rounded-md border border-stone-200 bg-white px-2 py-1 font-urdu text-[11px] text-stone-800 focus:border-emerald-700 focus:outline-none dark:border-emerald-900/70 dark:bg-[#11241C] dark:text-stone-100"
-              >
-                {MALE_VOICE_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.labelUrdu}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <span className="rounded-md border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 font-urdu text-[11px] font-semibold text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-200 whitespace-nowrap">
+            فوری (مفت)
+          </span>
         </div>
 
         <div className="flex items-center gap-2">

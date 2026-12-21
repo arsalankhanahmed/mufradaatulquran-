@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <rect width="40" height="40" rx="10" fill="#064E3B" />
+  <rect x="3.5" y="3.5" width="33" height="33" rx="8" stroke="#34D399" stroke-opacity="0.28" stroke-width="1" />
+  <!-- Geometric eight-point star accent -->
+  <path
+    d="M20 7.5L21.9 11.4L25.8 13.3L21.9 15.2L20 19.1L18.1 15.2L14.2 13.3L18.1 11.4L20 7.5Z"
+    fill="#FBBF24"
+  />
+  <!-- Open manuscript pages -->
+  <path
+    d="M9.5 18.5C9.5 17.67 10.17 17 11 17C14.2 17 17.2 18.1 20 20.1C22.8 18.1 25.8 17 29 17C29.83 17 30.5 17.67 30.5 18.5V29C30.5 29.83 29.83 30.5 29 30.5C25.8 30.5 22.8 31.3 20 33C17.2 31.3 14.2 30.5 11 30.5C10.17 30.5 9.5 29.83 9.5 29V18.5Z"
+    fill="#FAF9F6"
+    fill-opacity="0.96"
+  />
+  <path d="M20 20.1V33" stroke="#064E3B" stroke-width="1.6" stroke-linecap="round" />
+  <path d="M12.5 21.8C14.5 22.1 16.3 22.8 17.8 23.8" stroke="#065F46" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.55" />
+  <path d="M12.5 25.3C14.5 25.6 16.3 26.2 17.8 27.1" stroke="#065F46" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.55" />
+  <path d="M27.5 21.8C25.5 22.1 23.7 22.8 22.2 23.8" stroke="#065F46" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.55" />
+  <path d="M27.5 25.3C25.5 25.6 23.7 26.2 22.2 27.1" stroke="#065F46" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.55" />
+</svg>

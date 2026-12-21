@@ -425,7 +425,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `mufradaat-surah-${surahId}-${currentSurah.nameSimple.toLowerCase()}.csv`;
+    a.download = `hidayah-surah-${surahId}-${currentSurah.nameSimple.toLowerCase()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
