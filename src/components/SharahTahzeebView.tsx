@@ -30,6 +30,8 @@ import {
   type SharahTahzeebExamQuestion,
 } from '../data/sharahTahzeebExamQuestions';
 import { SharahTahzeebExamPanel } from './SharahTahzeebExamPanel';
+import { InteractiveQuickCheck } from './InteractiveQuickCheck';
+import { SHARAH_TAHZEEB_QUICK_CHECKS } from '../data/interactiveQuickChecks';
 import { ReadAloudButton, ReadAloudSettingsBar } from './ReadAloudControls';
 import { useReadAloud } from '../hooks/useReadAloud';
 import type { BookWordItem, ReviewCard, SharahTahzeebLesson } from '../types/quran';
@@ -275,7 +277,7 @@ export const SharahTahzeebView: React.FC<SharahTahzeebViewProps> = ({
               شَرْحُ التَّهْذِيبِ
             </h2>
             <p className="font-urdu text-xs text-[var(--text-muted)]">
-              علم المنطق • تمام 24 اسباق (آسان اردو)
+              علم المنطق • تمام {SHARAH_TAHZEEB_LESSONS.length} اسباق (آسان اردو)
             </p>
           </div>
           <button
@@ -327,7 +329,7 @@ export const SharahTahzeebView: React.FC<SharahTahzeebViewProps> = ({
                 : 'border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-muted)]'
             }`}
           >
-            سب (24)
+            سب ({SHARAH_TAHZEEB_LESSONS.length})
           </button>
           {SHARAH_TAHZEEB_SECTIONS.map((sec) => (
             <button
@@ -416,7 +418,7 @@ export const SharahTahzeebView: React.FC<SharahTahzeebViewProps> = ({
           className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-2 font-urdu text-sm font-semibold text-[var(--text-main)]"
         >
           <ListFilter className="h-4 w-4 text-emerald-600" />
-          فہرست اسباق ({currentLesson.order}/24)
+          فہرست اسباق ({currentLesson.order}/{SHARAH_TAHZEEB_LESSONS.length})
         </button>
         <button
           type="button"
@@ -549,7 +551,7 @@ export const SharahTahzeebView: React.FC<SharahTahzeebViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                      سبق {currentLesson.order} / 24
+                      سبق {currentLesson.order} / {SHARAH_TAHZEEB_LESSONS.length}
                     </span>
                     <span className="rounded-lg bg-[var(--bg-main)] border border-[var(--border-color)] px-2.5 py-1 font-urdu text-xs text-[var(--text-muted)]">
                       {currentLesson.sectionUrdu}
@@ -918,6 +920,17 @@ export const SharahTahzeebView: React.FC<SharahTahzeebViewProps> = ({
                   </div>
                 )}
               </section>
+
+              {/* Interactive Recall & Quick Quiz */}
+              <InteractiveQuickCheck
+                storageKey="hidayah_tahzeeb_understood_ids"
+                itemId={currentLesson.id}
+                totalItems={SHARAH_TAHZEEB_LESSONS.length}
+                itemLabelUrdu="اسباق مکمل"
+                flashcardQuestionUrdu={`اس سبق (${currentLesson.titleUrdu}) کا اصل قاعدہ کیا ہے؟`}
+                flashcardAnswerUrdu={currentLesson.topSummary.centralRuleUrdu}
+                questions={SHARAH_TAHZEEB_QUICK_CHECKS[currentLesson.id] || []}
+              />
 
               {/* Inline Collapsible Past Papers */}
               <section className="rounded-3xl border border-amber-500/30 bg-[var(--bg-surface)] p-5 sm:p-6 space-y-3">

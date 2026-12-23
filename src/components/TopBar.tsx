@@ -44,7 +44,9 @@ export const TopBar: React.FC<TopBarProps> = ({ activeView, onNavigate, dueRevie
                   activeView === 'shashi' ||
                   activeView === 'kafiyah' ||
                   activeView === 'tahzeeb' ||
-                  activeView === 'tahawiyyah'));
+                  activeView === 'tahawiyyah' ||
+                  activeView === 'nafhat' ||
+                  activeView === 'muallim'));
             return (
               <button
                 key={item.id}
@@ -94,7 +96,9 @@ export const TopBar: React.FC<TopBarProps> = ({ activeView, onNavigate, dueRevie
                 activeView === 'shashi' ||
                 activeView === 'kafiyah' ||
                 activeView === 'tahzeeb' ||
-                activeView === 'tahawiyyah'));
+                activeView === 'tahawiyyah' ||
+                activeView === 'nafhat' ||
+                activeView === 'muallim'));
           return (
             <button
               key={item.id}

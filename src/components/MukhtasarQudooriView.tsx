@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { QUDOORI_CATEGORIES, QUDOORI_CURRICULUM } from '../data/qudooriCurriculum';
 import { getChapterSummaryForScope } from '../data/qudooriChapterSummaries';
+import { InteractiveQuickCheck } from './InteractiveQuickCheck';
+import { QUDOORI_QUICK_CHECKS } from '../data/interactiveQuickChecks';
 import {
   findLessonForParagraph,
   generateQudooriLesson,
@@ -435,7 +437,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
             مختصر القدوری — فہرستِ کتب
           </h2>
           <p className="text-[11px] text-stone-500 dark:text-stone-400">
-            Kitab-ul-Buyu to Faraid · 51 Books
+            Ibadat to Faraid · {QUDOORI_CURRICULUM.length} Books
           </p>
         </div>
         <button
@@ -471,7 +473,7 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                 : 'bg-stone-200/60 text-stone-700 hover:bg-stone-200 dark:bg-emerald-950/60 dark:text-stone-300'
             }`}
           >
-            All (51)
+            All ({QUDOORI_CURRICULUM.length})
           </button>
           {QUDOORI_CATEGORIES.map((cat) => (
             <button
@@ -1050,6 +1052,20 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
                 </div>
               )}
             </section>
+          )}
+
+          {chapterSummary && (
+            <div className="no-print mb-7">
+              <InteractiveQuickCheck
+                storageKey="hidayah_qudoori_understood_scopes"
+                itemId={scopeKey}
+                totalItems={QUDOORI_CURRICULUM.length}
+                itemLabelUrdu="ابواب و کتب مکمل"
+                flashcardQuestionUrdu={`’’${chapterSummary.titleUrdu}‘‘ کا سب سے اہم خلاصہ اور مرکزی اصول کیا ہے؟`}
+                flashcardAnswerUrdu={chapterSummary.centralThemeUrdu}
+                questions={QUDOORI_QUICK_CHECKS[scopeKey] || []}
+              />
+            </div>
           )}
 
           {loadingKitabChunk && (

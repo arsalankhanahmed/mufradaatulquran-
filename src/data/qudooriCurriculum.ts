@@ -2,12 +2,17 @@ import type { QudooriCategory, QudooriKitab } from '../types/quran';
 
 /**
  * Complete categorized curriculum of Mukhtasar al-Qudoori (مختصر القدوري)
- * starting strictly from Kitab-ul-Buyu (كتاب البيوع) through Kitab-ul-Faraid (كتاب الفرائض).
- *
- * STRICT EXCLUSIONS: All Ibadat chapters (الطهارة، الصلاة، الزكاة، الصوم، الحج)
- * are completely excluded from this curriculum.
+ * covering all 5 Ibadat books (الطهارة، الصلاة، الزكاة، الصوم، الحج)
+ * and Kitab-ul-Buyu (كتاب البيوع) through Kitab-ul-Faraid (كتاب الفرائض).
  */
 export const QUDOORI_CATEGORIES: QudooriCategory[] = [
+  {
+    id: 'ibadat',
+    order: '00',
+    titleArabic: 'العبادات الخمس',
+    titleUrdu: 'عبادات (طہارت، نماز، زکوٰۃ، روزہ اور حج)',
+    titleEnglish: 'Worship & Ritual Law',
+  },
   {
     id: 'transactions',
     order: '01',
@@ -39,6 +44,148 @@ export const QUDOORI_CATEGORIES: QudooriCategory[] = [
 ];
 
 export const QUDOORI_CURRICULUM: QudooriKitab[] = [
+  // ==================== 00. عبادات کے احکام (5 Books) ====================
+  {
+    id: 'taharah',
+    order: '00.1',
+    categoryId: 'ibadat',
+    titleArabic: 'كِتَابُ الطَّهَارَةِ',
+    titleUrdu: 'کتاب الطہارت (پاکی اور وضو کا بیان)',
+    descriptionUrdu: 'وضو کے فرائض، سنتیں، نواقض، غسل، پانی کے احکام، تیمم اور حیض و نفاس کے آسان مسائل۔',
+    subChapters: [
+      {
+        id: 'taharah-wudu',
+        titleArabic: 'بَابُ الْوُضُوءِ وَنَوَاقِضِهِ',
+        titleUrdu: 'باب الوضو اور وضو توڑنے والی چیزیں',
+        descriptionUrdu: 'وضو کے 4 فرائض، سنتیں، اور کون سی چیزیں وضو توڑ دیتی ہیں۔',
+      },
+      {
+        id: 'taharah-ghusl',
+        titleArabic: 'بَابُ الْغُسْلِ وَالْمِيَاهِ',
+        titleUrdu: 'باب الغسل اور پانی کے احکام',
+        descriptionUrdu: 'غسل کے 3 فرائض، غسل واجب ہونے کے اسباب اور پاک و ناپاک پانی کی پہچان۔',
+      },
+      {
+        id: 'taharah-tayammum',
+        titleArabic: 'بَابُ التَّيَمُّمِ وَالْمَسْحِ عَلَى الْخُفَّيْنِ',
+        titleUrdu: 'باب التیمم اور موزوں پر مسح',
+        descriptionUrdu: 'پانی نہ ہونے پر تیمم کا طریقہ اور موزوں پر مسح کی مدت و شرطیں۔',
+      },
+      {
+        id: 'taharah-hayd',
+        titleArabic: 'بَابُ الْحَيْضِ وَالنِّفَاسِ وَالْأَنْجَاسِ',
+        titleUrdu: 'باب الحیض، نفاس اور نجاست کی صفائی',
+        descriptionUrdu: 'حیض و نفاس کی کم از کم و زیادہ سے زیادہ مدت اور نجاستِ غلیظہ و خفیفہ کا فرق۔',
+      },
+    ],
+  },
+  {
+    id: 'salah',
+    order: '00.2',
+    categoryId: 'ibadat',
+    titleArabic: 'كِتَابُ الصَّلَاةِ',
+    titleUrdu: 'کتاب الصلوٰۃ (نماز کا بیان)',
+    descriptionUrdu: 'نماز کے اوقات، اذان، شرائط و ارکان، جماعت، مسافر کی نماز، جمعہ، عیدین اور نمازِ جنازہ۔',
+    subChapters: [
+      {
+        id: 'salah-awaqit',
+        titleArabic: 'بَابُ الْمَوَاقِيتِ وَالْأَذَانِ',
+        titleUrdu: 'باب المواقیت اور اذان و اقامت',
+        descriptionUrdu: 'پانچوں نمازوں کا آغاز اور اختتام، مستحب اوقات اور اذان کا آسان طریقہ۔',
+      },
+      {
+        id: 'salah-sifah',
+        titleArabic: 'بَابُ شُرُوطِ الصَّلَاةِ وَصِفَتِهَا',
+        titleUrdu: 'باب شرائط، فرائض اور نماز کا طریقہ',
+        descriptionUrdu: 'نماز کی 6 شرطیں، 6 ارکان، واجبات اور سجدۂ سہو کی عام صورتیں۔',
+      },
+      {
+        id: 'salah-jamah',
+        titleArabic: 'بَابُ الْإِمَامَةِ وَالْجَمَاعَةِ وَصَلَاةِ الْمُسَافِرِ',
+        titleUrdu: 'باب امامت، جماعت اور مسافر کی نماز',
+        descriptionUrdu: 'امامت کا حقدار کون ہے اور سفر میں قصر کب اور کتنی ہوتی ہے۔',
+      },
+      {
+        id: 'salah-jumuah',
+        titleArabic: 'بَابُ الْجُمُعَةِ وَالْعِيدَيْنِ',
+        titleUrdu: 'باب الجمعہ اور عیدین کے احکام',
+        descriptionUrdu: 'نمازِ جمعہ کی شرائط، خطبہ اور عید الفطر و عید الاضحیٰ کی زائد تکبیریں۔',
+      },
+      {
+        id: 'salah-janaiz',
+        titleArabic: 'بَابُ الْجَنَائِزِ',
+        titleUrdu: 'باب الجنائز (غسل، کفن، نماز اور تدفین)',
+        descriptionUrdu: 'میت کے غسل و کفن اور نمازِ جنازہ کی چار تکبیروں کا آسان طریقہ۔',
+      },
+    ],
+  },
+  {
+    id: 'zakah',
+    order: '00.3',
+    categoryId: 'ibadat',
+    titleArabic: 'كِتَابُ الزَّكَاةِ',
+    titleUrdu: 'کتاب الزکوٰۃ (زکوٰۃ اور صدقۂ فطر)',
+    descriptionUrdu: 'زکوٰۃ فرض ہونے کی شرطیں، سونا چاندی و مالِ تجارت کا نصاب، مصارفِ زکوٰۃ اور صدقۂ فطر۔',
+    subChapters: [
+      {
+        id: 'zakah-nisab',
+        titleArabic: 'بَابُ زَكَاةِ النَّقْدَيْنِ وَالتِّجَارَةِ وَالسَّائِمَةِ',
+        titleUrdu: 'باب زکوٰۃ نقدین، تجارت اور مویشی',
+        descriptionUrdu: 'سونا، چاندی، نقد رقم، تجارتی مال اور جانوروں پر زکوٰۃ کا نصاب اور شرح۔',
+      },
+      {
+        id: 'zakah-masarif',
+        titleArabic: 'بَابُ مَصَارِفِ الزَّكَاةِ وَصَدَقَةِ الْفِطْرِ',
+        titleUrdu: 'باب مصارفِ زکوٰۃ اور صدقۂ فطر',
+        descriptionUrdu: 'زکوٰۃ کن لوگوں کو دی جا سکتی ہے، کن کو نہیں، اور صدقۂ فطر کس پر واجب ہے۔',
+      },
+    ],
+  },
+  {
+    id: 'sawm',
+    order: '00.4',
+    categoryId: 'ibadat',
+    titleArabic: 'كِتَابُ الصَّوْمِ',
+    titleUrdu: 'کتاب الصوم (روزہ اور اعتکاف)',
+    descriptionUrdu: 'روزے کی نیت، چاند کی رویت، روزہ توڑنے والی چیزیں (قضا و کفارہ) اور اعتکاف کے احکام۔',
+    subChapters: [
+      {
+        id: 'sawm-ruyah',
+        titleArabic: 'بَابُ الْهِلَالِ وَمُفْسِدَاتِ الصَّوْمِ',
+        titleUrdu: 'باب ہلال اور روزہ ٹوٹنے کی صورتیں',
+        descriptionUrdu: 'چاند دیکھنے کی گواہی، کن باتوں سے روزہ نہیں ٹوٹتا اور کب قضا یا کفارہ لازم ہے۔',
+      },
+      {
+        id: 'sawm-itikaf',
+        titleArabic: 'بَابُ الِاعْتِكَافِ',
+        titleUrdu: 'باب الاعتکاف',
+        descriptionUrdu: 'اعتکاف کی تین قسمیں (واجب، سنت، نفل) اور مسجد سے نکلنے کی اجازتیں۔',
+      },
+    ],
+  },
+  {
+    id: 'hajj',
+    order: '00.5',
+    categoryId: 'ibadat',
+    titleArabic: 'كِتَابُ الْحَجِّ',
+    titleUrdu: 'کتاب الحج (حج اور عمرہ)',
+    descriptionUrdu: 'حج کی فرضیت، میقات، احرام کی پابندیاں، حج کے تین فرائض، طواف، سعی، افراد/قران/تمتع اور عمرہ۔',
+    subChapters: [
+      {
+        id: 'hajj-ihram',
+        titleArabic: 'بَابُ الْمَوَاقِيتِ وَالْإِحْرَامِ',
+        titleUrdu: 'باب المواقیت اور احرام کے احکام',
+        descriptionUrdu: 'میقات کے نام، احرام باندھنے کا طریقہ اور احرام میں ممنوع کام۔',
+      },
+      {
+        id: 'hajj-afal',
+        titleArabic: 'بَابُ أَفْعَالِ الْحَجِّ وَالْقِرَانِ وَالتَّمَتُّعِ وَالْعُمْرَةِ',
+        titleUrdu: 'باب افعالِ حج، قران، تمتع اور عمرہ',
+        descriptionUrdu: 'وقوفِ عرفہ، مزدلفہ، رمی، قربانی، طوافِ زیارت اور عمرہ کے آسان مراحل۔',
+      },
+    ],
+  },
+
   // ==================== 01. معاملات اور مالی عقود (24 Books) ====================
   {
     id: 'buyu',
