@@ -48,6 +48,8 @@ function parseHashRoute(hash: string): ParsedRoute {
   }
   if (clean.startsWith('shashi')) return { view: 'shashi', surahId: 1, ayah: 1 };
   if (clean.startsWith('kafiyah')) return { view: 'kafiyah', surahId: 1, ayah: 1 };
+  if (clean.startsWith('tahzeeb')) return { view: 'tahzeeb', surahId: 1, ayah: 1 };
+  if (clean.startsWith('tahawiyyah')) return { view: 'tahawiyyah', surahId: 1, ayah: 1 };
   if (clean.startsWith('mabadi')) return { view: 'mabadi', surahId: 1, ayah: 1 };
   if (clean.startsWith('review')) return { view: 'review', surahId: 1, ayah: 1 };
 
@@ -73,7 +75,11 @@ export default function App() {
         ? 'shashi'
         : initialRoute.view === 'kafiyah'
           ? 'kafiyah'
-          : 'qudoori',
+          : initialRoute.view === 'tahzeeb'
+            ? 'tahzeeb'
+            : initialRoute.view === 'tahawiyyah'
+              ? 'tahawiyyah'
+              : 'qudoori',
   );
   const [surahId, setSurahId] = useState<number>(initialRoute.surahId);
   const [targetAyah, setTargetAyah] = useState<number>(initialRoute.ayah);
@@ -176,6 +182,10 @@ export default function App() {
         setActiveBook('shashi');
       } else if (parsed.view === 'kafiyah') {
         setActiveBook('kafiyah');
+      } else if (parsed.view === 'tahzeeb') {
+        setActiveBook('tahzeeb');
+      } else if (parsed.view === 'tahawiyyah') {
+        setActiveBook('tahawiyyah');
       } else if (parsed.view === 'qudoori' || parsed.view === 'books') {
         setActiveBook('qudoori');
       }
@@ -243,7 +253,14 @@ export default function App() {
         return;
       }
       setActiveView(view);
-      if (view === 'mabadi' || view === 'qudoori' || view === 'shashi' || view === 'kafiyah') {
+      if (
+        view === 'mabadi' ||
+        view === 'qudoori' ||
+        view === 'shashi' ||
+        view === 'kafiyah' ||
+        view === 'tahzeeb' ||
+        view === 'tahawiyyah'
+      ) {
         setActiveBook(view);
       }
       if (view === 'dictionary') {
@@ -492,7 +509,9 @@ export default function App() {
           activeView === 'qudoori' ||
           activeView === 'mabadi' ||
           activeView === 'shashi' ||
-          activeView === 'kafiyah') && (
+          activeView === 'kafiyah' ||
+          activeView === 'tahzeeb' ||
+          activeView === 'tahawiyyah') && (
           <div className="w-full">
             <BooksHubView
               activeBook={activeBook}

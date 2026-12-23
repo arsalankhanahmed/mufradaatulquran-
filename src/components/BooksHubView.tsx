@@ -2,10 +2,18 @@ import React from 'react';
 import { KafiyahView } from './KafiyahView';
 import { MabadiUsulView } from './MabadiUsulView';
 import { MukhtasarQudooriView } from './MukhtasarQudooriView';
+import { SharahTahzeebView } from './SharahTahzeebView';
+import { TahawiyyahView } from './TahawiyyahView';
 import { UsulShashiView } from './UsulShashiView';
 import type { ReviewCard } from '../types/quran';
 
-export type SelectedBookId = 'qudoori' | 'shashi' | 'kafiyah' | 'mabadi';
+export type SelectedBookId =
+  | 'qudoori'
+  | 'shashi'
+  | 'kafiyah'
+  | 'tahzeeb'
+  | 'tahawiyyah'
+  | 'mabadi';
 
 interface BooksHubViewProps {
   activeBook: SelectedBookId;
@@ -96,6 +104,36 @@ export const BooksHubView: React.FC<BooksHubViewProps> = ({
             <button
               type="button"
               role="tab"
+              aria-selected={activeBook === 'tahzeeb'}
+              onClick={() => onSelectBook('tahzeeb')}
+              className={`inline-flex items-center gap-2 rounded-md px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                activeBook === 'tahzeeb'
+                  ? 'bg-white text-emerald-950 shadow-xs dark:bg-emerald-500 dark:text-emerald-950'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white'
+              }`}
+            >
+              <span>Sharah Tahzeeb</span>
+              <span className="hidden md:inline font-urdu text-[11px]">شرح التہذیب</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeBook === 'tahawiyyah'}
+              onClick={() => onSelectBook('tahawiyyah')}
+              className={`inline-flex items-center gap-2 rounded-md px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                activeBook === 'tahawiyyah'
+                  ? 'bg-white text-emerald-950 shadow-xs dark:bg-emerald-500 dark:text-emerald-950'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white'
+              }`}
+            >
+              <span>Al-Tahawiyyah</span>
+              <span className="hidden md:inline font-urdu text-[11px]">الطحاوية</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeBook === 'mabadi'}
               onClick={() => onSelectBook('mabadi')}
               className={`inline-flex items-center gap-2 rounded-md px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
@@ -127,6 +165,20 @@ export const BooksHubView: React.FC<BooksHubViewProps> = ({
         />
       ) : activeBook === 'kafiyah' ? (
         <KafiyahView
+          isDark={isDark}
+          onToggleTheme={onToggleTheme}
+          reviewCards={reviewCards}
+          onAddWordToReview={onAddWordToReview}
+        />
+      ) : activeBook === 'tahzeeb' ? (
+        <SharahTahzeebView
+          isDark={isDark}
+          onToggleTheme={onToggleTheme}
+          reviewCards={reviewCards}
+          onAddWordToReview={onAddWordToReview}
+        />
+      ) : activeBook === 'tahawiyyah' ? (
+        <TahawiyyahView
           isDark={isDark}
           onToggleTheme={onToggleTheme}
           reviewCards={reviewCards}

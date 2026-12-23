@@ -8,6 +8,8 @@ export type AppView =
   | 'qudoori'
   | 'shashi'
   | 'kafiyah'
+  | 'tahzeeb'
+  | 'tahawiyyah'
   | 'review';
 
 export type LanguageDisplayMode = 'both' | 'urdu' | 'english';
@@ -392,5 +394,118 @@ export interface KafiyahLesson {
   };
   sarfiTahqeeq: {
     words: MabadiSarfiItem[];
+  };
+}
+
+export interface BookWordItem {
+  word: string;
+  meaningUrdu: string;
+  partOfSpeech: string;
+  root?: string;
+}
+
+export interface BookLineItem {
+  arabic: string;
+  urdu: string;
+}
+
+export interface BookNahviItem {
+  token: string;
+  roleUrdu: string;
+}
+
+export interface BookSarfiItem {
+  word: string;
+  root: string;
+  formUrdu: string;
+  noteUrdu: string;
+}
+
+export interface BookObjectionItem {
+  objectionUrdu: string;
+  answerUrdu: string;
+}
+
+export interface BookPracticalExample {
+  titleUrdu: string;
+  classicalExampleUrdu: string;
+  modernExampleUrdu: string;
+}
+
+export interface SharahTahzeebLesson {
+  id: string;
+  order: string;
+  sectionId: string;
+  sectionArabic: string;
+  sectionUrdu: string;
+  titleArabic: string;
+  titleUrdu: string;
+  topSummary: {
+    overviewUrdu: string;
+    centralRuleUrdu: string;
+    keyPointsUrdu: string[];
+    bridgeFromTaisirUrdu: string;
+  };
+  arabicText: string;
+  words: BookWordItem[];
+  lineByLineTranslation: BookLineItem[];
+  referenceNoteUrdu: string;
+  tashreehUrdu: string;
+  taisirBridgeUrdu: string;
+  objections: BookObjectionItem[];
+  practicalExamples: BookPracticalExample[];
+  centralIdeaUrdu: string;
+  conclusionUrdu: string;
+  examTrapsUrdu: string[];
+  nahviTarkeeb: {
+    sentenceTypeUrdu: string;
+    summaryUrdu: string;
+    breakdown: BookNahviItem[];
+  };
+  sarfiTahqeeq: {
+    words: BookSarfiItem[];
+  };
+}
+
+export interface TahawiyyahPointItem {
+  number: number;
+  arabicText: string;
+  urduTranslation: string;
+  simpleExplanationUrdu: string;
+}
+
+export interface TahawiyyahLesson {
+  id: string;
+  order: string;
+  pointRange: string;
+  sectionId: string;
+  sectionArabic: string;
+  sectionUrdu: string;
+  titleArabic: string;
+  titleUrdu: string;
+  topSummary: {
+    overviewUrdu: string;
+    centralRuleUrdu: string;
+    keyPointsUrdu: string[];
+    takeawayUrdu: string;
+  };
+  arabicText: string;
+  words: BookWordItem[];
+  points: TahawiyyahPointItem[];
+  lineByLineTranslation: BookLineItem[];
+  referenceNoteUrdu: string;
+  tashreehUrdu: string;
+  clarificationsUrdu: string[];
+  practicalExamples: BookPracticalExample[];
+  centralIdeaUrdu: string;
+  conclusionUrdu: string;
+  examTrapsUrdu: string[];
+  nahviTarkeeb: {
+    sentenceTypeUrdu: string;
+    summaryUrdu: string;
+    breakdown: BookNahviItem[];
+  };
+  sarfiTahqeeq: {
+    words: BookSarfiItem[];
   };
 }
