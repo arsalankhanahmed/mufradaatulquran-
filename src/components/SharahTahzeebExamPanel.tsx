@@ -18,6 +18,7 @@ import {
 import { SHARAH_TAHZEEB_LESSONS } from '../data/sharahTahzeebCurriculum';
 import { ReadAloudButton } from './ReadAloudControls';
 import type { ReadAloudLang } from '../hooks/useReadAloud';
+import { matchesSearch, normalizeArabicUrdu } from '../utils/arabicSearch';
 
 interface SharahTahzeebExamPanelProps {
   currentLessonId: string;
@@ -96,19 +97,19 @@ export const SharahTahzeebExamPanel: React.FC<SharahTahzeebExamPanelProps> = ({
   }, [customQuestions, customYearsMap]);
 
   const filteredQuestions = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const hasQuery = normalizeArabicUrdu(searchQuery).length > 0;
     return allQuestions.filter((item) => {
-      if (onlyCurrentLesson && item.relatedLessonId !== currentLessonId) return false;
-      if (onlyWithYears && item.combinedYears.length === 0) return false;
-      if (categoryFilter !== 'all' && item.categoryUrdu !== categoryFilter) return false;
-      if (!q) return true;
-      return (
-        item.questionUrdu.toLowerCase().includes(q) ||
-        item.answerSummaryUrdu.toLowerCase().includes(q) ||
-        item.categoryUrdu.toLowerCase().includes(q) ||
-        (item.questionArabic || '').includes(q) ||
-        item.combinedYears.some((y) => y.toLowerCase().includes(q))
-      );
+      if (!hasQuery && onlyCurrentLesson && item.relatedLessonId !== currentLessonId) return false;
+      if (!hasQuery && onlyWithYears && item.combinedYears.length === 0) return false;
+      if (!hasQuery && categoryFilter !== 'all' && item.categoryUrdu !== categoryFilter) return false;
+      if (!hasQuery) return true;
+      return matchesSearch(searchQuery, [
+        item.questionUrdu,
+        item.answerSummaryUrdu,
+        item.categoryUrdu,
+        item.questionArabic,
+        ...item.combinedYears,
+      ]);
     });
   }, [allQuestions, searchQuery, categoryFilter, onlyWithYears, onlyCurrentLesson, currentLessonId]);
 

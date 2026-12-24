@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { QURAN_AFAAL, QURAN_ASMA } from '../data/afaalAsma';
+import { matchesSearch } from '../utils/arabicSearch';
 import type { LanguageDisplayMode, PaginatedVerses, Surah } from '../types/quran';
 
 interface SurahFailItem {
@@ -121,36 +122,32 @@ export const AfaalAsmaView: React.FC<AfaalAsmaViewProps> = ({
   };
 
   const filteredAfaal = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return QURAN_AFAAL.filter((f) => {
       if (verbFilter !== 'All' && f.category !== verbFilter) return false;
-      if (!q) return true;
-      return (
-        f.pastArabic.includes(q) ||
-        f.presentArabic.includes(q) ||
-        f.masdarArabic.includes(q) ||
-        f.root.includes(q) ||
-        f.bab.includes(q) ||
-        f.transliteration.toLowerCase().includes(q) ||
-        f.english.toLowerCase().includes(q) ||
-        f.urdu.includes(q)
-      );
+      return matchesSearch(search, [
+        f.pastArabic,
+        f.presentArabic,
+        f.masdarArabic,
+        f.root,
+        f.bab,
+        f.transliteration,
+        f.english,
+        f.urdu,
+      ]);
     });
   }, [search, verbFilter]);
 
   const filteredAsma = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return QURAN_ASMA.filter((n) => {
       if (ismFilter !== 'All' && n.category !== ismFilter) return false;
-      if (!q) return true;
-      return (
-        n.singularArabic.includes(q) ||
-        n.pluralArabic.includes(q) ||
-        n.root.includes(q) ||
-        n.transliteration.toLowerCase().includes(q) ||
-        n.english.toLowerCase().includes(q) ||
-        n.urdu.includes(q)
-      );
+      return matchesSearch(search, [
+        n.singularArabic,
+        n.pluralArabic,
+        n.root,
+        n.transliteration,
+        n.english,
+        n.urdu,
+      ]);
     });
   }, [search, ismFilter]);
 
@@ -158,29 +155,17 @@ export const AfaalAsmaView: React.FC<AfaalAsmaViewProps> = ({
 
   const filteredExtractedAfaal = useMemo(() => {
     if (!extractedData) return [];
-    const q = search.trim().toLowerCase();
-    if (!q) return extractedData.afaal;
-    return extractedData.afaal.filter(
-      (f) =>
-        f.wordArabic.includes(q) ||
-        f.pastPresent.includes(q) ||
-        f.root.includes(q) ||
-        f.urdu.includes(q) ||
-        f.english.toLowerCase().includes(q),
+    if (!search.trim()) return extractedData.afaal;
+    return extractedData.afaal.filter((f) =>
+      matchesSearch(search, [f.wordArabic, f.pastPresent, f.root, f.urdu, f.english]),
     );
   }, [extractedData, search]);
 
   const filteredExtractedAsma = useMemo(() => {
     if (!extractedData) return [];
-    const q = search.trim().toLowerCase();
-    if (!q) return extractedData.asma;
-    return extractedData.asma.filter(
-      (n) =>
-        n.wordArabic.includes(q) ||
-        n.singularPlural.includes(q) ||
-        n.root.includes(q) ||
-        n.urdu.includes(q) ||
-        n.english.toLowerCase().includes(q),
+    if (!search.trim()) return extractedData.asma;
+    return extractedData.asma.filter((n) =>
+      matchesSearch(search, [n.wordArabic, n.singularPlural, n.root, n.urdu, n.english]),
     );
   }, [extractedData, search]);
 

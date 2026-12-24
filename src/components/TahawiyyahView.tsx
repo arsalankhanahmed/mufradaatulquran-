@@ -31,6 +31,7 @@ import {
 import { TahawiyyahExamPanel } from './TahawiyyahExamPanel';
 import { ReadAloudButton, ReadAloudSettingsBar } from './ReadAloudControls';
 import { useReadAloud } from '../hooks/useReadAloud';
+import { matchesSearch, normalizeArabicUrdu } from '../utils/arabicSearch';
 import type { BookWordItem, ReviewCard, TahawiyyahLesson } from '../types/quran';
 
 interface TahawiyyahViewProps {
@@ -185,29 +186,33 @@ export const TahawiyyahView: React.FC<TahawiyyahViewProps> = ({
   }, [currentLesson.id, customExamQuestions, customExamYears]);
 
   const filteredLessons = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const hasQuery = normalizeArabicUrdu(searchQuery).length > 0;
     return TAHAWIYYAH_LESSONS.filter((lesson) => {
-      if (sectionFilter !== 'all') {
+      if (!hasQuery && sectionFilter !== 'all') {
         const sec = TAHAWIYYAH_SECTIONS.find((s) => s.id === sectionFilter);
         if (sec && !sec.lessonIds.includes(lesson.id)) return false;
       }
-      if (onlyPastPapers) {
+      if (!hasQuery && onlyPastPapers) {
         const meta = lessonExamMetaMap.get(lesson.id);
         if (!meta || meta.yearCount === 0) return false;
       }
-      if (!q) return true;
-      return (
-        lesson.titleArabic.includes(q) ||
-        lesson.titleUrdu.toLowerCase().includes(q) ||
-        lesson.sectionUrdu.toLowerCase().includes(q) ||
-        lesson.pointRange.includes(q) ||
-        lesson.points.some(
-          (p) =>
-            String(p.number) === q ||
-            p.urduTranslation.toLowerCase().includes(q) ||
-            p.arabicText.includes(q),
-        )
-      );
+      if (!hasQuery) return true;
+      return matchesSearch(searchQuery, [
+        lesson.order,
+        lesson.titleArabic,
+        lesson.titleUrdu,
+        lesson.sectionArabic,
+        lesson.sectionUrdu,
+        lesson.pointRange,
+        lesson.topSummary.overviewUrdu,
+        lesson.topSummary.centralRuleUrdu,
+        lesson.arabicText,
+        ...lesson.points.flatMap((p) => [
+          String(p.number),
+          p.urduTranslation,
+          p.arabicText,
+        ]),
+      ]);
     });
   }, [searchQuery, sectionFilter, onlyPastPapers, lessonExamMetaMap]);
 
@@ -317,8 +322,18 @@ export const TahawiyyahView: React.FC<TahawiyyahViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="سبق یا عقیدہ نمبر تلاش کریں..."
-            className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-main)] pr-9 pl-3 py-2 font-urdu text-sm text-[var(--text-main)]"
+            className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-main)] pr-9 pl-9 py-2 font-urdu text-sm text-[var(--text-main)]"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="تلاش صاف کریں"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-main)]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -402,9 +417,22 @@ export const TahawiyyahView: React.FC<TahawiyyahViewProps> = ({
           );
         })}
         {filteredLessons.length === 0 && (
-          <p className="py-6 text-center font-urdu text-xs text-[var(--text-muted)]">
-            کوئی سبق نہیں ملا۔
-          </p>
+          <div className="py-6 text-center space-y-2">
+            <p className="font-urdu text-xs text-[var(--text-muted)]">
+              کوئی سبق نہیں ملا۔
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSectionFilter('all');
+                setOnlyPastPapers(false);
+              }}
+              className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 font-urdu text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+            >
+              تلاش اور فلٹر صاف کریں
+            </button>
+          </div>
         )}
       </div>
     </div>

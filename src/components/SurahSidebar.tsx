@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { matchesSearch } from '../utils/arabicSearch';
 import type { Surah } from '../types/quran';
 
 interface SurahSidebarProps {
@@ -20,14 +21,9 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return surahs;
-    return surahs.filter(
-      (s) =>
-        s.nameSimple.toLowerCase().includes(q) ||
-        s.translatedName.toLowerCase().includes(q) ||
-        s.nameArabic.includes(q) ||
-        String(s.id) === q,
+    if (!query.trim()) return surahs;
+    return surahs.filter((s) =>
+      matchesSearch(query, [String(s.id), s.nameSimple, s.translatedName, s.nameArabic]),
     );
   }, [surahs, query]);
 

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Check, Download, Plus, Printer, Search, Volume2 } from 'lucide-react';
 import { COMMON_QURAN_WORDS } from '../data/commonWords';
+import { matchesSearch } from '../utils/arabicSearch';
 import type { CommonWordEntry, LanguageDisplayMode, ReviewCard } from '../types/quran';
 
 interface CommonWordsViewProps {
@@ -37,17 +38,9 @@ export const CommonWordsView: React.FC<CommonWordsViewProps> = ({
   const reviewIds = useMemo(() => new Set(reviewCards.map((c) => c.id)), [reviewCards]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return COMMON_QURAN_WORDS.filter((w) => {
       if (category !== 'All' && w.category !== category) return false;
-      if (!q) return true;
-      return (
-        w.arabic.includes(q) ||
-        w.transliteration.toLowerCase().includes(q) ||
-        w.english.toLowerCase().includes(q) ||
-        w.urdu.includes(q) ||
-        w.root.includes(q)
-      );
+      return matchesSearch(search, [w.arabic, w.transliteration, w.english, w.urdu, w.root]);
     });
   }, [category, search]);
 

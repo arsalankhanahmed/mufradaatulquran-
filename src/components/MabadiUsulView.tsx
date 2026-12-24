@@ -25,6 +25,7 @@ import {
 } from '../services/mabadiService';
 import { ReadAloudButton, ReadAloudSettingsBar } from './ReadAloudControls';
 import { useReadAloud } from '../hooks/useReadAloud';
+import { matchesSearch } from '../utils/arabicSearch';
 import type {
   MabadiAnalysis,
   MabadiChapter,
@@ -87,15 +88,16 @@ export const MabadiUsulView: React.FC<MabadiUsulViewProps> = ({
   );
 
   const filteredChapters = useMemo(() => {
-    const q = chapterSearch.trim().toLowerCase();
-    if (!q) return MABADI_CHAPTERS;
-    return MABADI_CHAPTERS.filter(
-      (c) =>
-        c.titleArabic.includes(q) ||
-        c.titleUrdu.includes(q) ||
-        c.sectionUrdu.includes(q) ||
-        c.descriptionUrdu.includes(q) ||
-        c.order.includes(q),
+    if (!chapterSearch.trim()) return MABADI_CHAPTERS;
+    return MABADI_CHAPTERS.filter((c) =>
+      matchesSearch(chapterSearch, [
+        c.order,
+        c.titleArabic,
+        c.titleUrdu,
+        c.sectionUrdu,
+        c.descriptionUrdu,
+        c.sampleArabic,
+      ]),
     );
   }, [chapterSearch]);
 

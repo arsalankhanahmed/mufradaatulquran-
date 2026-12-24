@@ -28,6 +28,7 @@ import {
 import { UsulShashiExamPanel } from './UsulShashiExamPanel';
 import { ReadAloudButton, ReadAloudSettingsBar } from './ReadAloudControls';
 import { useReadAloud } from '../hooks/useReadAloud';
+import { matchesSearch, normalizeArabicUrdu } from '../utils/arabicSearch';
 import type { MabadiWordItem, ReviewCard, ShashiSessionLesson } from '../types/quran';
 
 interface UsulShashiViewProps {
@@ -151,20 +152,25 @@ export const UsulShashiView: React.FC<UsulShashiViewProps> = ({
       : null;
 
   const filteredLessons = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const hasQuery = normalizeArabicUrdu(searchQuery).length > 0;
     return USUL_SHASHI_LESSONS.filter((lesson) => {
-      if (sectionFilter !== 'all') {
+      if (!hasQuery && sectionFilter !== 'all') {
         const sec = USUL_SHASHI_SECTIONS.find((s) => s.id === sectionFilter);
         if (sec && !sec.lessonIds.includes(lesson.id)) return false;
       }
-      if (!q) return true;
-      return (
-        lesson.titleArabic.includes(q) ||
-        lesson.titleUrdu.includes(q) ||
-        lesson.sectionUrdu.includes(q) ||
-        lesson.centralIdeaUrdu.includes(q) ||
-        lesson.order.includes(q)
-      );
+      if (!hasQuery) return true;
+      return matchesSearch(searchQuery, [
+        lesson.order,
+        lesson.titleArabic,
+        lesson.titleUrdu,
+        lesson.sectionArabic,
+        lesson.sectionUrdu,
+        lesson.centralIdeaUrdu,
+        lesson.topSummary.overviewUrdu,
+        lesson.arabicText,
+        lesson.tashreehUrdu,
+        ...lesson.words.flatMap((w) => [w.arabic, w.urduMeaning]),
+      ]);
     });
   }, [searchQuery, sectionFilter]);
 
@@ -318,9 +324,21 @@ export const UsulShashiView: React.FC<UsulShashiViewProps> = ({
 
       <div className="scholar-scroll flex-1 overflow-y-auto px-2 py-2.5">
         {filteredLessons.length === 0 ? (
-          <p className="px-3 py-6 text-center font-urdu text-xs text-stone-500 dark:text-stone-400">
-            کوئی سبق تلاش کے مطابق نہیں ملا۔
-          </p>
+          <div className="px-3 py-6 text-center space-y-2">
+            <p className="font-urdu text-xs text-stone-500 dark:text-stone-400">
+              کوئی سبق تلاش کے مطابق نہیں ملا۔
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSectionFilter('all');
+              }}
+              className="rounded-md border border-emerald-700/30 bg-emerald-50 px-3 py-1 font-urdu text-xs font-semibold text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/60 dark:text-emerald-200"
+            >
+              تلاش اور فلٹر صاف کریں
+            </button>
+          </div>
         ) : (
           <ul className="space-y-1">
             {filteredLessons.map((lesson) => {

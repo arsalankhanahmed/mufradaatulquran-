@@ -36,12 +36,12 @@ import {
   loadKitabLessons,
   loadQudooriLessons,
   mergeScopeLessonsWithSeed,
-  normalizeArabicForMatch,
   saveQudooriLessons,
 } from '../services/qudooriService';
 import { QudooriLessonBody } from './QudooriLessonBody';
 import { ReadAloudButton, ReadAloudSettingsBar } from './ReadAloudControls';
 import { useReadAloud } from '../hooks/useReadAloud';
+import { matchesSearch, normalizeArabicUrdu } from '../utils/arabicSearch';
 import type {
   QudooriBab,
   QudooriKitab,
@@ -260,34 +260,32 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
   }, [lessonsByScope]);
 
   const filteredParagraphPairs = useMemo(() => {
-    const q = normalizeArabicForMatch(matnSearch);
-    if (!q) return paragraphLessonPairs;
-    return paragraphLessonPairs.filter(
-      ({ para, paragraphIndex }) =>
-        String(paragraphIndex) === matnSearch.trim() ||
-        normalizeArabicForMatch(para.text).includes(q),
+    const hasQuery = normalizeArabicUrdu(matnSearch).length > 0;
+    if (!hasQuery) return paragraphLessonPairs;
+    return paragraphLessonPairs.filter(({ para, lesson, paragraphIndex }) =>
+      matchesSearch(matnSearch, [
+        String(paragraphIndex),
+        para.text,
+        lesson?.titleUrdu,
+        lesson?.words.map((w) => w.urduMeaning).join(' '),
+      ]),
     );
   }, [paragraphLessonPairs, matnSearch]);
 
   const filteredCurriculum = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const hasQuery = normalizeArabicUrdu(searchQuery).length > 0;
     return QUDOORI_CURRICULUM.filter((kitab) => {
-      if (activeCategoryFilter !== 'all' && kitab.categoryId !== activeCategoryFilter) {
+      if (!hasQuery && activeCategoryFilter !== 'all' && kitab.categoryId !== activeCategoryFilter) {
         return false;
       }
-      if (!q) return true;
-      const kitabMatch =
-        kitab.titleArabic.includes(q) ||
-        kitab.titleUrdu.includes(q) ||
-        kitab.descriptionUrdu.includes(q) ||
-        kitab.order.includes(q);
-      const babMatch = kitab.subChapters.some(
-        (b) =>
-          b.titleArabic.includes(q) ||
-          b.titleUrdu.includes(q) ||
-          b.descriptionUrdu.includes(q),
-      );
-      return kitabMatch || babMatch;
+      if (!hasQuery) return true;
+      return matchesSearch(searchQuery, [
+        kitab.order,
+        kitab.titleArabic,
+        kitab.titleUrdu,
+        kitab.descriptionUrdu,
+        ...kitab.subChapters.flatMap((b) => [b.titleArabic, b.titleUrdu, b.descriptionUrdu]),
+      ]);
     });
   }, [searchQuery, activeCategoryFilter]);
 
@@ -494,9 +492,21 @@ export const MukhtasarQudooriView: React.FC<MukhtasarQudooriViewProps> = ({
 
       <div className="scholar-scroll flex-1 overflow-y-auto px-2 py-2.5">
         {groupedByCategory.length === 0 ? (
-          <p className="px-3 py-6 text-center font-urdu text-xs text-stone-500 dark:text-stone-400">
-            کوئی کتاب یا باب نہیں ملا۔
-          </p>
+          <div className="px-3 py-6 text-center space-y-2">
+            <p className="font-urdu text-xs text-stone-500 dark:text-stone-400">
+              کوئی کتاب یا باب نہیں ملا۔
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setActiveCategoryFilter('all');
+              }}
+              className="rounded-md border border-emerald-700/30 bg-emerald-50 px-3 py-1 font-urdu text-xs font-semibold text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/60 dark:text-emerald-200"
+            >
+              تلاش اور فلٹر صاف کریں
+            </button>
+          </div>
         ) : (
           <div className="space-y-4">
             {groupedByCategory.map(({ category, kitabs }) => (
